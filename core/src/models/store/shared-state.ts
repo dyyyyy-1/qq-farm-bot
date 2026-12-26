@@ -88,15 +88,9 @@ function normalizeAccountConfig(input: unknown, fallback: AccountConfig = accoun
 
 // ============ Global Config (mutable shared state) ============
 
-accountFallbackConfig = {
-    ...DEFAULT_ACCOUNT_CONFIG,
-    automation: { ...DEFAULT_ACCOUNT_CONFIG.automation, fertilizer_land_types: [...DEFAULT_FERTILIZER_LAND_TYPES] },
-    intervals: { ...DEFAULT_ACCOUNT_CONFIG.intervals },
-    friendQuietHours: { ...DEFAULT_ACCOUNT_CONFIG.friendQuietHours },
-    knownFriendGids: [],
-    knownFriendGidSyncCooldownSec: DEFAULT_KNOWN_FRIEND_GID_SYNC_COOLDOWN_SEC,
-    friendsListCacheTtlSec: DEFAULT_FRIENDS_LIST_CACHE_TTL_SEC,
-};
+// 与 defaultAccountConfig 一样走 cloneAccountConfig：限时活动结束后的开关归一化
+// 在模块加载时就应生效，而不是只在 loadGlobalConfig 之后才生效。
+accountFallbackConfig = cloneAccountConfig(DEFAULT_ACCOUNT_CONFIG);
 
 const globalConfig: GlobalConfig = {
     accountConfigs: {},
