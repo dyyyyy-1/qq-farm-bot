@@ -102,7 +102,8 @@ jobs:
       - name: Notify
         if: always() && steps.fetch.outputs.up_to_date == 'false'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           BARK_URL: ${{ secrets.BARK_URL }}
           MERGED: ${{ steps.merge.outputs.merged }}
           VERIFIED: ${{ steps.verify.outcome }}
@@ -137,11 +138,11 @@ jobs:
           fi
 
           if [ "$FAIL" = "1" ]; then
-            ISSUE_NUM=$(gh issue list --state open --json number,title --jq '.[] | select(.title == "上游同步需要人工处理") | .number' 2>/dev/null | head -n1 || true)
+            ISSUE_NUM=$(gh issue list --repo "$GH_REPO" --state open --json number,title --jq '.[] | select(.title == "上游同步需要人工处理") | .number' 2>/dev/null | head -n1 || true)
             if [ -n "$ISSUE_NUM" ]; then
-              gh issue comment "$ISSUE_NUM" --body "$BODY"
+              gh issue comment --repo "$GH_REPO" "$ISSUE_NUM" --body "$BODY"
             else
-              gh issue create --title "上游同步需要人工处理" --body "$BODY"
+              gh issue create --repo "$GH_REPO" --title "上游同步需要人工处理" --body "$BODY"
             fi
             exit 1
           fi
