@@ -70,6 +70,14 @@ const READ_ONLY_PANEL_METHODS: ReadonlySet<string> = new Set([
     'queryYishuHuanfuCatalog',
     'queryYishuHuanfuRecords',
     'queryYishuHuanfuShop',
+    'getRestaurantState',
+    'getRestaurantVisitorView',
+    'getRecipeProgress',
+    'getWorkOverview',
+    'getWarehouseOverview',
+    'getLayoutDetail',
+    'previewRestaurantRestock',
+    'operateRestaurant',
 ]);
 
 export interface WorkerApiDispatcherDependencies {
@@ -325,6 +333,30 @@ export class WorkerApiDispatcher {
         }
                 case 'getDailyGiftOverview':
                     result = await getDailyGiftOverview(args[0] === true);
+                    break;
+                case 'getRestaurantState':
+                    result = await require('../services/restaurant').getRestaurantState();
+                    break;
+                case 'getRestaurantVisitorView':
+                    result = await require('../services/restaurant').getRestaurantVisitorView(args[0]);
+                    break;
+                case 'getRecipeProgress':
+                    result = await require('../services/restaurant').getRecipeProgress();
+                    break;
+                case 'getWorkOverview':
+                    result = await require('../services/restaurant').getWorkOverview();
+                    break;
+                case 'getWarehouseOverview':
+                    result = await require('../services/restaurant').getWarehouseOverview();
+                    break;
+                case 'getLayoutDetail':
+                    result = await require('../services/restaurant').getLayoutDetail(args[0]);
+                    break;
+                case 'previewRestaurantRestock':
+                    result = await require('../services/restaurant').previewRestock(args[0] || {});
+                    break;
+                case 'operateRestaurant':
+                    result = await require('../services/restaurant').operateRestaurantAction(args[0], args[1] || {});
                     break;
                 case 'getRanchActivityDirectorySnapshot':
                     result = await require('../services/activity-center').getRanchActivityDirectorySnapshot();

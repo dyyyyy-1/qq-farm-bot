@@ -67,6 +67,7 @@ async function loadProto(): Promise<void> {
         getResourcePath('proto', 'closefriendpb.proto'),
         getResourcePath('proto', 'iaapb.proto'),
         getResourcePath('proto', 'travelpb.proto'),
+        getResourcePath('proto', 'restaurantpb.proto'),
     ], { keepCase: true });
 
     // 网关
@@ -141,6 +142,7 @@ async function loadProto(): Promise<void> {
     types.PlayerSceneLoginRequest = root.lookupType('gamepb.globalscenepb.PlayerSceneLoginRequest');
     types.PlayerSceneLoginReply = root.lookupType('gamepb.globalscenepb.PlayerSceneLoginReply');
     types.GlobalSceneUnlockNotify = root.lookupType('gamepb.globalscenepb.GlobalSceneUnlockNotify');
+    types.RestaurantSceneExtData = root.lookupType('gamepb.globalscenepb.RestaurantSceneExtData');
     for (const namespace of ['animalpb', 'homesteadpb', 'ranchpb', 'ranchlabpb', 'ranchdecorpb']) {
         const definitions = root.lookup(`gamepb.${namespace}`) as protobuf.Namespace;
         for (const definition of definitions.nestedArray) {
@@ -565,6 +567,40 @@ async function loadProto(): Promise<void> {
     types.ActiviesChangeNotify = root.lookupType('gamepb.activitypb.ActiviesChangeNotify');
     types.SkinChangeNotify = root.lookupType('gamepb.skinpb.SkinChangeNotify');
     types.WeatherChangeNotify = root.lookupType('gamepb.weatherpb.WeatherChangeNotify');
+
+    // QQ 餐厅（restaurantpb）：字段号全部来自官方客户端静态生成的 protobuf 代码（2026-12-28 版本）。
+    // 只读巡查用到的消息；写操作（RestockDish/ReplaceDish/RecycleDish/ProcessOrders 等）的请求同样按客户端定义。
+    for (const name of [
+        'GetRestaurantRequest', 'GetRestaurantReply', 'Restaurant',
+        'GetRestaurantVisitorViewRequest', 'GetRestaurantVisitorViewReply', 'RestaurantVisitorView',
+        'GetAllRecipeProgressRequest', 'RecipeProgressOverview', 'RecipeSettings', 'RecipeProgress',
+        'RecipeResearchProgress', 'RecipeTrialProgress',
+        'GetStudyDispatchesRequest', 'GetStudyDispatchesReply', 'StudyDispatchView',
+        'GetHostLearnersRequest', 'GetHostLearnersReply', 'HostLearner', 'Learner', 'Profile',
+        'GetStudyCandidatesRequest', 'GetStudyCandidatesReply', 'StudyCandidate', 'StudyPreview',
+        'GetEmployOverviewRequest', 'GetEmployOverviewResponse', 'EmployerState', 'EmployeeState', 'Staff', 'Employment', 'StaffQuota',
+        'GetStaffCandidatesRequest', 'GetStaffCandidatesResponse', 'StaffCandidate', 'HireTarget', 'HireCostPreview',
+        'GetEmploymentRecordsRequest', 'GetEmploymentRecordsResponse', 'EmploymentRecord',
+        'GetBuildInventoryRequest', 'GetBuildInventoryReply', 'Furniture', 'PlacedFurniture', 'Placement', 'Skin', 'Expansion', 'DecorScore', 'DecorScoreBrief', 'BuildRedDot',
+        'FurnitureLimit', 'RestaurantFurnitureLimit', 'GetFurnitureLimitsRequest', 'GetFurnitureLimitsReply',
+        'GetDecorLevelRewardsRequest', 'GetDecorLevelRewardsReply', 'DecorLevelReward',
+        'GetLayoutSetRequest', 'GetLayoutSetReply', 'LayoutSet', 'LayoutBrief', 'LayoutProduct',
+        'GetLayoutRequest', 'GetLayoutReply', 'Layout', 'Cover',
+        'DishSlots', 'DishSlot', 'RestaurantProfile', 'RestaurantBrief', 'RestaurantRenameInfo',
+        'SocialView', 'MoochStatus', 'SocialItem', 'Trash', 'Order', 'ProcessOrdersRequest', 'ProcessOrdersReply', 'PlaceOrder',
+        'RestockDishRequest', 'RestockDishSlot', 'RestockDishReply',
+        'ReplaceDishRequest', 'ReplaceDishReply', 'RecycleDishRequest', 'RecycleDishReply',
+        'MoochDishRequest', 'MoochDishReply', 'CleanTrashRequest', 'CleanTrashReply',
+        'PreviewEvictLearnerRequest', 'PreviewEvictLearnerReply', 'EvictLearnerRequest', 'EvictLearnerReply',
+        'ClaimWageRequest', 'ClaimWageResponse', 'ClaimEmploymentRewardRequest', 'ClaimEmploymentRewardResponse',
+        'ResearchRecipeRequest', 'ResearchRecipeReply', 'RevealRecipeRequest', 'RevealRecipeReply',
+        'TrialRecipeRequest', 'TrialRecipeReply', 'SpeedUpRecipeResearchRequest', 'SpeedUpRecipeResearchReply',
+        'SelectCuisineRequest', 'SelectCuisineReply', 'DispatchStudyRequest', 'DispatchStudyReply',
+        'RecallStudyRequest', 'RecallStudyReply', 'PayStudyTuitionRequest', 'PayStudyTuitionReply',
+        'MoochedDish',
+    ]) {
+        types[`Rst${name}`] = root.lookupType(`gamepb.restaurantpb.${name}`);
+    }
 
     // Proto 加载完成
     log('系统', 'Protobuf 定义加载完成');

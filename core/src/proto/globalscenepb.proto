@@ -15,6 +15,16 @@ message PlayerSceneLoginReply {
     int32 global_scene_id = 1;
     int64 server_time = 2;
     // These initial snapshots are refreshed through existing farm services.
+    // 官方客户端是消息类型：farm_scene_ext_data(10)/big_farm_scene_ext_data(11)/restaurant_scene_ext_data(12)。
+    // 这里继续用 bytes 保持与既有代码兼容；餐厅扩展数据见 RestaurantSceneExtData。
     bytes farm_scene_ext_data = 10;
     bytes big_farm_scene_ext_data = 11;
+    bytes restaurant_scene_ext_data = 12;
+}
+
+// 餐厅场景扩展数据（来自官方客户端 globalscenepb.RestaurantSceneExtData）
+message RestaurantSceneExtData {
+    repeated bytes experiments = 1;
+    bytes restaurant = 2;
+    bytes mall_msg = 3;
 }

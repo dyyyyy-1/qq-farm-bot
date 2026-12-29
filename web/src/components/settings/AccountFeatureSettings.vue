@@ -1135,6 +1135,67 @@ watch(() => props.currentAccountId, loadQixiFriends)
                 <BaseSwitch v-model="automation.automation.star_solar_claim" label="自动领取节令奖励" />
               </section>
 
+              <section class="border border-gray-100 rounded-lg p-4 space-y-3 dark:border-gray-700">
+                <div>
+                  <h3 class="text-sm font-medium">
+                    餐厅
+                  </h3>
+                  <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    后台定期读取餐厅状态；补货与结账都只做已解锁槽位的服务端前置校验，不会补钻石或未解锁菜品
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                  <div class="text-sm text-gray-700 dark:text-gray-300">
+                    餐厅自动化总开关
+                  </div>
+                  <BaseSwitch v-model="automation.automation.restaurant_enabled" aria-label="餐厅自动化总开关" />
+                </div>
+                <div class="grid gap-3 sm:grid-cols-2" :class="{ 'opacity-60': automation.automation.restaurant_enabled === false }">
+                  <div class="min-w-0 flex items-center justify-between gap-4 border border-gray-100 rounded-lg bg-gray-50/70 px-3 py-2.5 dark:border-gray-700 dark:bg-gray-900/40">
+                    <div class="min-w-0">
+                      <div class="text-sm text-gray-800 font-medium leading-5 dark:text-gray-200">
+                        自动补货
+                      </div>
+                      <p class="mt-1 text-xs text-gray-500 leading-5 dark:text-gray-400">
+                        已上架且未满的菜品槽位自动补到容量上限（RestockDish）
+                      </p>
+                    </div>
+                    <BaseSwitch
+                      v-model="automation.automation.restaurant_auto_restock"
+                      class="shrink-0"
+                      :disabled="automation.automation.restaurant_enabled === false"
+                      aria-label="自动补货"
+                    />
+                  </div>
+                  <div class="min-w-0 flex items-center justify-between gap-4 border border-gray-100 rounded-lg bg-gray-50/70 px-3 py-2.5 dark:border-gray-700 dark:bg-gray-900/40">
+                    <div class="min-w-0">
+                      <div class="text-sm text-gray-800 font-medium leading-5 dark:text-gray-200">
+                        自动结账
+                      </div>
+                      <p class="mt-1 text-xs text-gray-500 leading-5 dark:text-gray-400">
+                        订单到结账时间后自动接单、加速并收银（ProcessOrders）
+                      </p>
+                    </div>
+                    <BaseSwitch
+                      v-model="automation.automation.restaurant_auto_checkout"
+                      class="shrink-0"
+                      :disabled="automation.automation.restaurant_enabled === false"
+                      aria-label="自动结账"
+                    />
+                  </div>
+                </div>
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <BaseInput
+                    v-model.number="automation.automation.restaurant_check_minutes"
+                    label="餐厅巡查间隔（分钟）"
+                    type="number"
+                    min="5"
+                    max="1440"
+                    step="1"
+                  />
+                </div>
+              </section>
+
               <section v-if="showQingMeiActivity" class="border border-gray-100 rounded-lg p-4 space-y-3 dark:border-gray-700">
                 <div>
                   <div class="text-sm text-gray-700 font-medium dark:text-gray-300">

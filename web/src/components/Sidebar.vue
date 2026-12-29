@@ -23,6 +23,30 @@ const accountStore = useAccountStore()
 const statusStore = useStatusStore()
 const appStore = useAppStore()
 const userStore = useUserStore()
+
+const adminToken = computed(() => userStore.token || '')
+const tokenCopied = ref(false)
+
+async function copyAdminToken() {
+  if (!adminToken.value)
+    return
+  try {
+    await navigator.clipboard.writeText(adminToken.value)
+  } catch {
+    // 退化方案：临时 textarea
+    const el = document.createElement('textarea')
+    el.value = adminToken.value
+    el.style.position = 'fixed'
+    el.style.opacity = '0'
+    document.body.appendChild(el)
+    el.select()
+    try { document.execCommand('copy') } catch { /* ignore */ }
+    document.body.removeChild(el)
+  }
+  tokenCopied.value = true
+  setTimeout(() => { tokenCopied.value = false }, 1500)
+}
+
 const shopStore = useShopStore()
 const updateStore = useUpdateStore()
 const sceneStore = useSceneStore()
@@ -177,10 +201,12 @@ const navGroups = computed(() => {
   return [{ key: 'main', label: '', items: main }, ...groups].filter(group => group.items.length)
 })
 
-// 牧场场景没有可配置的品牌名，整站按场景换皮时固定用牧场标题。
+// 牧场/餐厅场景没有可配置的品牌名，整站按场景换皮时固定用场景标题。
 const brand = computed(() => (scene.value === 'ranch'
   ? SCENE_BRAND.ranch
-  : { title: appStore.loginPageConfig.title || SCENE_BRAND.farm.title, subtitle: SCENE_BRAND.farm.subtitle }))
+  : scene.value === 'restaurant'
+    ? SCENE_BRAND.restaurant
+    : { title: appStore.loginPageConfig.title || SCENE_BRAND.farm.title, subtitle: SCENE_BRAND.farm.subtitle }))
 
 const hasActiveMysteryOffer = computed(() => {
   const offer = mysteryOffer.value
@@ -262,7 +288,7 @@ async function handleLogout() {
       </button>
     </div>
 
-    <!-- 场景切换：农场 / 牧场。放在「概览」之上，切换后整站菜单与标题一起换 -->
+    <!-- 场景切换：农场 / 牧场 / 餐厅。放在「概览」之上，切换后整站菜单与标题一起换 -->
     <SidebarSceneSwitch />
 
     <!-- Navigation -->
@@ -292,6 +318,20 @@ async function handleLogout() {
 
     <!-- Footer -->
     <div class="sidebar-footer">
+      <div class="sidebar-token" :title="adminToken ? '后台登录 Token，可复制后填入 Code 获取助手；重启后保持不变' : '登录后可复制 Token'">
+        <span class="sidebar-token-label">Token</span>
+        <code class="sidebar-token-value">{{ adminToken ? `${adminToken.slice(0, 8)}…${adminToken.slice(-6)}` : '未登录' }}</code>
+        <button
+          type="button"
+          class="sidebar-token-copy"
+          :disabled="!adminToken"
+          :title="adminToken ? '复制完整 Token' : '登录后可复制'"
+          @click="copyAdminToken"
+        >
+          <span :class="tokenCopied ? 'i-carbon-checkmark' : 'i-carbon-copy'" />
+          {{ tokenCopied ? '已复制' : '复制' }}
+        </button>
+      </div>
       <div class="sidebar-status">
         <span class="sidebar-status-dot" :class="[`is-${connectionStatus.tone}`, { 'is-pulsing': connectionStatus.pulse }]" />
         <span class="sidebar-status-text">{{ connectionStatus.text }}</span>
@@ -559,6 +599,54 @@ async function handleLogout() {
   flex: none;
   padding: 0.625rem;
   border-top: 1px solid var(--surface-border);
+}
+
+.sidebar-token {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-bottom: 0.375rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
+.sidebar-token-label {
+  flex: none;
+  color: var(--text-3);
+}
+
+.sidebar-token-value {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  color: var(--text-1);
+}
+
+.sidebar-token-copy {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.375rem;
+  border-radius: var(--r-sm);
+  color: var(--theme-primary);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.sidebar-token-copy:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--theme-primary) 12%, transparent);
+}
+
+.sidebar-token-copy:disabled {
+  color: var(--text-3);
+  cursor: default;
 }
 
 .sidebar-status {

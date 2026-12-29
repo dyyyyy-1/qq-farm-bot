@@ -216,7 +216,18 @@ function lookupTypeOrNull(root, name) {
 function resolveRpcPair(protocol, service, method) {
   const key = `${service}.${method}`;
   if (protocol.rpc.has(key)) return protocol.rpc.get(key);
+  // restaurantpb / activitypb 等 proto 未声明 service：按消息名 `<Method>Request` / `<Method>Reply|Response` 与会话里的短服务名兜底。
+  const shortName = service.split('.').filter(Boolean).slice(-2, -1)[0];
+  if (shortName && protocol.rpc.has(`${shortName}.${method}`)) return protocol.rpc.get(`${shortName}.${method}`);
   const namespace = service.includes('.') ? service.slice(0, service.lastIndexOf('.')) : '';
+  if (!namespace) {
+    for (const scope of ['restaurantpb', 'activitypb']) {
+      const request_ = lookupTypeOrNull(protocol.root, `${scope}.${method}Request`);
+      const response_ = lookupTypeOrNull(protocol.root, `${scope}.${method}Reply`) || lookupTypeOrNull(protocol.root, `${scope}.${method}Response`);
+      if (request_ || response_) return { request: request_, response: response_ };
+    }
+    return null;
+  }
   const prefix = namespace ? `${namespace}.` : '';
   const request = lookupTypeOrNull(protocol.root, `${prefix}${method}Request`);
   const response = lookupTypeOrNull(protocol.root, `${prefix}${method}Reply`)
@@ -227,7 +238,8 @@ function resolveRpcPair(protocol, service, method) {
 async function createDecryptor(enabled) {
   if (!enabled) return null;
   const os = require('node:os');
-  const { TsdkRuntime } = require('../src/utils/tsdk-runtime');
+  const tsdkPath = fs.existsSync(path.resolve(__dirname, '../src/utils/tsdk-runtime.ts')) ? '../src/utils/tsdk-runtime' : '../dist/utils/tsdk-runtime';
+  const { TsdkRuntime } = require(tsdkPath);
   const runtime = new TsdkRuntime({ accountId: 'protocol-inspector', dataDir: path.join(os.tmpdir(), 'qq-farm-protocol-inspector') });
   await runtime.init();
   return buffer => runtime.decrypt(buffer);
