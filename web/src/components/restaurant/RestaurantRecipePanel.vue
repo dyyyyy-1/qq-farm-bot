@@ -61,7 +61,7 @@ const restockText = computed(() => {
     </div>
     <template v-else>
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
-        <span>菜系 {{ data?.cuisineId ?? '—' }}</span>
+        <span>菜系 {{ data?.cuisineName || data?.cuisineId || '—' }}</span>
         <span>{{ restockText }}</span>
         <span>可研发 {{ counts[1] || 0 }} · 研发中 {{ counts[4] || 0 }} · 已掌握 {{ counts[2] || 0 }} · 等级锁定 {{ counts[3] || 0 }}</span>
       </div>
@@ -71,17 +71,20 @@ const restockText = computed(() => {
           :key="row.dishId"
           class="flex items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 shadow-sm dark:border-gray-700 dark:bg-gray-800"
         >
-          <div class="min-w-0">
-            <div class="truncate text-sm text-gray-900 font-medium dark:text-gray-100">
-              菜品 {{ row.dishId }}
-            </div>
-            <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-              <span v-if="row.learnLabel">来源：{{ row.learnLabel }}</span>
-              <span v-if="row.proficiency" class="ml-2">熟练度 {{ row.proficiency }}</span>
-              <span v-if="row.researchProgress?.endAtMs" class="ml-2">
-                研发中 · 至 {{ new Date(row.researchProgress.endAtMs).toLocaleString('zh-CN', { hour12: false }) }}
-              </span>
-              <span v-if="row.trialProgress?.canReveal" class="ml-2">可解锁配方</span>
+          <div class="flex min-w-0 items-center gap-2">
+            <img v-if="row.image" :src="row.image" class="h-10 w-10 shrink-0 rounded-md object-cover" :alt="row.name || '菜品'" loading="lazy">
+            <div class="min-w-0">
+              <div class="truncate text-sm text-gray-900 font-medium dark:text-gray-100">
+                {{ row.name || `菜品 ${row.dishId}` }}
+              </div>
+              <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                <span v-if="row.learnLabel">来源：{{ row.learnLabel }}</span>
+                <span v-if="row.proficiency" class="ml-2">熟练度 {{ row.proficiency }}</span>
+                <span v-if="row.researchProgress?.endAtMs" class="ml-2">
+                  研发中 · 至 {{ new Date(row.researchProgress.endAtMs).toLocaleString('zh-CN', { hour12: false }) }}
+                </span>
+                <span v-if="row.trialProgress?.canReveal" class="ml-2">可解锁配方</span>
+              </div>
             </div>
           </div>
           <span class="shrink-0 text-xs font-medium" :class="row.state.tone">{{ row.state.label }}</span>

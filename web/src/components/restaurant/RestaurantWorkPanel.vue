@@ -61,7 +61,10 @@ const time = (ms: number) => (ms ? new Date(ms).toLocaleString('zh-CN', { hour12
         <div v-else class="space-y-2">
           <div v-for="d in dispatches" :key="d.dispatchId" class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm dark:border-gray-700 dark:bg-gray-800">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-gray-900 dark:text-gray-100">菜品 {{ d.dishId }} · 来自 {{ d.hostGid }}</span>
+              <span class="flex min-w-0 items-center gap-2 text-gray-900 dark:text-gray-100">
+                <img v-if="d.dishImage" :src="d.dishImage" class="h-6 w-6 shrink-0 rounded object-cover" :alt="d.dishName || '菜品'" loading="lazy">
+                <span class="truncate">{{ d.dishName || `菜品 ${d.dishId}` }} · 来自 {{ d.hostGid }}</span>
+              </span>
               <span class="text-xs text-gray-500 dark:text-gray-400">{{ DISPATCH_STATE[d.state] || `状态 ${d.state}` }}<template v-if="d.endReason"> · {{ END_REASON[d.endReason] || `原因 ${d.endReason}` }}</template></span>
             </div>
             <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">
@@ -80,7 +83,7 @@ const time = (ms: number) => (ms ? new Date(ms).toLocaleString('zh-CN', { hour12
           <div v-for="l in hostLearners" :key="l.dispatchId" class="rounded-lg border border-gray-200 bg-white px-3 py-2 shadow-sm dark:border-gray-700 dark:bg-gray-800">
             <div class="flex items-center justify-between gap-2">
               <span class="truncate text-sm text-gray-900 font-medium dark:text-gray-100">{{ l.profile?.name || l.profile?.gid }}</span>
-              <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400">菜品 {{ l.dishId }}</span>
+              <span class="flex shrink-0 items-center gap-1 text-xs text-gray-500 dark:text-gray-400"><img v-if="l.dishImage" :src="l.dishImage" class="h-5 w-5 rounded object-cover" :alt="l.dishName || ''" loading="lazy">{{ l.dishName || `菜品 ${l.dishId}` }}</span>
             </div>
             <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               已学 {{ fmt(l.learnedSec) }} / {{ fmt(l.planStudySec) }} · 保护至 {{ time(l.protectionEndAtMs) }}

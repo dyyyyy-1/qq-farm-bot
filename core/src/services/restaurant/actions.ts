@@ -11,6 +11,7 @@ export {};
 
 const transport = require('./transport');
 const model = require('./model');
+const describe = require('./describe');
 const { error, num, dishSlotDto, itemDto } = model;
 
 const RESTOCK_MAX_COUNT = 100000;
@@ -48,18 +49,15 @@ function restockPlan(state: any, raw: any, dishIdFilter?: number) {
                 capacity: s.capacity,
                 count,
                 slotType: s.slotType,
-                name: dishName(s.dishId),
+                dishName: dishName(s.dishId),
+                dishImage: describe.dish(s.dishId).image,
             };
         })
         .filter((p: any) => p.count > 0);
 }
 
 function dishName(dishId: number): string {
-    try {
-        return String(require('../../config/gameConfig').getItemById(dishId)?.name || `菜品${dishId}`);
-    } catch {
-        return `菜品${dishId}`;
-    }
+    return require('./describe').dish(dishId).name || `菜品${dishId}`;
 }
 
 /** 补货预览：返回每个可补货槽位的建议数量（补到容量上限）。 */
@@ -106,7 +104,7 @@ async function restock(input: any = {}) {
                 slot: { slot_id: String(plan.slotId), dish_id: String(plan.dishId), count: String(plan.count) },
             }, true);
             for (const raw of reply?.slots || []) slots.push(dishSlotDto(raw));
-            results.push({ slotId: plan.slotId, dishId: plan.dishId, count: plan.count, ok: true });
+            results.push({ slotId: plan.slotId, dishId: plan.dishId, dishName: plan.dishName, dishImage: plan.dishImage, count: plan.count, ok: true });
             try { require('./automation').noteRestockAt(Date.now()); } catch {}
         }
         return { results, restocked: results.length, slots, items, message: `已补货 ${results.length} 个槽位` };
@@ -141,9 +139,13 @@ async function checkout(input: any = {}, execute = true) {
                 orders: [{ place_id: String(order.placeId), client_order_id: String(order.clientOrderId) }],
                 timestamp: String(Date.now()),
             }, true);
-            for (const a of r?.accepted_orders || []) accepted.push({ orderId: num(a.order_id), placeId: num(a.place_id), mainDishId: num(a.main_dish_id), sideDishId: num(a.side_dish_id), checkoutAtMs: num(a.checkout_at_ms) });
+            for (const a of r?.accepted_orders || []) {
+                const main = describe.dish(num(a.main_dish_id));
+                const side = describe.dish(num(a.side_dish_id));
+                accepted.push({ orderId: num(a.order_id), placeId: num(a.place_id), mainDishId: num(a.main_dish_id), mainDishName: main.name, sideDishId: num(a.side_dish_id), sideDishName: side.name, checkoutAtMs: num(a.checkout_at_ms) });
+            }
             for (const x of r?.rejected_orders || []) rejected.push({ placeId: num(x.place_id), reason: num(x.reason), clientOrderId: num(x.client_order_id) });
-            for (const c of r?.receipts || []) receipts.push({ orderId: num(c.order_id), placeId: num(c.place_id), mainDishId: num(c.main_dish_id), sideDishId: num(c.side_dish_id), coin: num(c.coin), exp: num(c.exp) });
+            for (const c of r?.receipts || []) receipts.push({ orderId: num(c.order_id), placeId: num(c.place_id), mainDishId: num(c.main_dish_id), mainDishName: describe.dish(num(c.main_dish_id)).name, sideDishId: num(c.side_dish_id), sideDishName: describe.dish(num(c.side_dish_id)).name, coin: num(c.coin), exp: num(c.exp) });
             for (const x of r?.rejected_checkouts || []) checkouts.push({ orderId: num(x.order_id), reason: num(x.reason), retryAfterMs: num(x.retry_after_ms) });
             if (r?.dish_slots) slots = { mainSlots: (r.dish_slots.main_slot || []).map(dishSlotDto), sideSlots: (r.dish_slots.side_slot || []).map(dishSlotDto) };
             if ((r?.rejected_orders || []).length || (r?.rejected_checkouts || []).length) break;
@@ -230,7 +232,8 @@ async function moochDish(input: any = {}) {
             exp: num(reply?.exp),
             dishes: (reply?.dishes || []).map((d: any) => ({
                 dishId: num(d.dish_id ?? d.dishId),
-                name: dishName(num(d.dish_id ?? d.dishId)),
+                dishName: dishName(num(d.dish_id ?? d.dishId)),
+                dishImage: describe.dish(num(d.dish_id ?? d.dishId)).image,
                 count: num(d.count ?? d.num ?? 1),
             })),
         };

@@ -15,6 +15,8 @@ export {};
 const { toNum } = require('../../utils/utils');
 const transport = require('./transport');
 const model = require('./model');
+const describe = require('./describe');
+const restaurantConfig = require('../../config/restaurant-config');
 
 /** 餐厅主状态 + 社交（可附带好友视图） */
 async function getRestaurantState() {
@@ -70,8 +72,11 @@ async function getRecipeProgress() {
             // 菜品 id 以 value.dish_id 为准（该字段必填），key 仅兜底。
             const realDishId = model.num(p.dish_id ?? p.dishId);
             const key = realDishId ? String(realDishId) : String(dishId);
+            const dishInfo = describe.dish(realDishId || model.num(dishId));
             recipes[key] = {
                 dishId: realDishId || model.num(dishId),
+                name: dishInfo.name,
+                image: dishInfo.image,
                 recipeState: toNum(p.recipe_state ?? p.recipeState),
                 hasRedDot: !!(p.has_red_dot ?? p.hasRedDot),
                 learnSource: toNum(p.learn_source ?? p.learnSource),
@@ -87,9 +92,11 @@ async function getRecipeProgress() {
                 } : null,
             };
         }
+        const cuisineId = model.num(reply?.cuisine_id ?? reply?.cuisineId);
         return {
             serverTime: model.getServerTimeSec(),
-            cuisineId: model.num(reply?.cuisine_id ?? reply?.cuisineId),
+            cuisineId,
+            cuisineName: cuisineId ? restaurantConfig.getCuisineName(cuisineId) : '',
             cuisineChangesUsed: toNum(reply?.cuisine_changes_used ?? reply?.cuisineChangesUsed),
             settings: reply?.settings ? {
                 restockThresholdPermyriad: model.num(reply.settings.restock_threshold_permyriad ?? reply.settings.restockThresholdPermyriad),
@@ -137,10 +144,14 @@ async function getWorkOverview() {
             studyDispatches: (dispatches?.records || []).map(studyDispatchDto),
             hostLearners: (learners?.learners || []).map((l: any) => {
                 const learner = l.learner || {};
+                const learnerDishId = model.num(learner.dish_id ?? learner.dishId);
+                const learnerDish = describe.dish(learnerDishId);
                 return {
                     profile: model.profileDto(learner.profile),
                     dispatchId: model.num(learner.dispatch_id ?? learner.dispatchId),
-                    dishId: model.num(learner.dish_id ?? learner.dishId),
+                    dishId: learnerDishId,
+                    dishName: learnerDish.name,
+                    dishImage: learnerDish.image,
                     learnedSec: model.num(learner.learned_sec ?? learner.learnedSec),
                     planStudySec: model.num(learner.plan_study_sec ?? learner.planStudySec),
                     protectionEndAtMs: model.num(learner.protection_end_at ?? learner.protectionEndAt),
@@ -185,11 +196,15 @@ function employmentDto(e: any) {
     };
 }
 function studyDispatchDto(r: any) {
+    const dishId = model.num(r.dish_id ?? r.dishId);
+    const dish = describe.dish(dishId);
     return {
         dispatchId: model.num(r.dispatch_id ?? r.dispatchId),
         state: toNum(r.state),
         hostGid: model.num(r.host_gid ?? r.hostGid),
-        dishId: model.num(r.dish_id ?? r.dishId),
+        dishId,
+        dishName: dish.name,
+        dishImage: dish.image,
         startAtMs: model.num(r.start_at ?? r.startAt),
         learnedSec: model.num(r.learned_sec ?? r.learnedSec),
         planStudySec: model.num(r.plan_study_sec ?? r.planStudySec),
@@ -213,9 +228,16 @@ async function getWarehouseOverview() {
         try { layoutSet = await transport.rpc('layoutSet'); } catch (e: any) { transport.logWarn('餐厅', `布局套装读取失败: ${e?.message || e}`); }
         return {
             serverTime: model.getServerTimeSec(),
-            furnitures: (inventory?.furnitures || []).map((f: any) => ({
+            furnitures: (inventory?.furnitures || []).map((f: any) => {
+                const itemId = model.num(f.item_id ?? f.itemId);
+                const info = describe.furniture(itemId);
+                const skinId = f.skin ? model.num(f.skin.skin_id ?? f.skin.skinId) : 0;
+                const skin = skinId ? describe.furnitureSkin(skinId) : null;
+                return {
                 instanceId: model.num(f.instance_id ?? f.instanceId),
-                itemId: model.num(f.item_id ?? f.itemId),
+                itemId,
+                name: info.name,
+                image: info.image,
                 level: model.num(f.level),
                 placement: f.placement ? {
                     zoneId: model.num(f.placement.zone_id ?? f.placement.zoneId),
@@ -223,26 +245,46 @@ async function getWarehouseOverview() {
                     positionY: model.num(f.placement.position_y ?? f.placement.positionY),
                     direction: toNum(f.placement.direction),
                 } : null,
-                skinId: f.skin ? model.num(f.skin.skin_id ?? f.skin.skinId) : 0,
-            })),
+                skinId,
+                skinName: skin?.name || '',
+                skinImage: skin?.image || '',
+                };
+            }),
             // 家具商品：id / item_id / 价格 / 单价 / 限购 / 已解锁；客户端 GoodsInfo 字段
-            furnitureGoods: (inventory?.furniture_goods || inventory?.furnitureGoods || []).map((g: any) => ({
-                id: model.num(g.id),
-                itemId: model.num(g.item_id ?? g.itemId),
-                itemCount: model.num(g.item_count ?? g.itemCount),
-                price: model.num(g.price),
-                limitCount: model.num(g.limit_count ?? g.limitCount),
-                unlocked: !!g.unlocked,
-                owned: !!g.owned,
-            })),
+            furnitureGoods: (inventory?.furniture_goods || inventory?.furnitureGoods || []).map((g: any) => {
+                const itemId = model.num(g.item_id ?? g.itemId);
+                const info = describe.restaurantItem(itemId);
+                return {
+                    id: model.num(g.id),
+                    itemId,
+                    name: info.name,
+                    image: info.image,
+                    itemCount: model.num(g.item_count ?? g.itemCount),
+                    price: model.num(g.price),
+                    limitCount: model.num(g.limit_count ?? g.limitCount),
+                    unlocked: !!g.unlocked,
+                    owned: !!g.owned,
+                };
+            }),
             furnitureGoodsCount: (inventory?.furniture_goods || inventory?.furnitureGoods || []).length,
             // 拥有/上限按家具类型的统计（map key 是类型 id；protobufjs 的 int64 key 需转数值）
             ownedByFurnitureType: mapIntKeys(inventory?.owned_by_furniture_type || inventory?.ownedByFurnitureType),
             limitByFurnitureType: mapIntKeys(inventory?.limit_by_furniture_type || inventory?.limitByFurnitureType),
             skinIds: (inventory?.skin_ids || inventory?.skinIds || []).map(model.num),
-            skinGoods: (inventory?.skin_goods || inventory?.skinGoods || []).map((g: any) => ({
-                id: model.num(g.id), itemId: model.num(g.item_id ?? g.itemId), price: model.num(g.price), unlocked: !!g.unlocked, owned: !!g.owned,
-            })),
+            skinGoods: (inventory?.skin_goods || inventory?.skinGoods || []).map((g: any) => {
+                const itemId = model.num(g.item_id ?? g.itemId);
+                const info = describe.restaurantItem(itemId);
+                const skinInfo = describe.furnitureSkin(itemId);
+                return {
+                    id: model.num(g.id),
+                    itemId,
+                    name: info.name || skinInfo.name,
+                    image: info.image || skinInfo.image,
+                    price: model.num(g.price),
+                    unlocked: !!g.unlocked,
+                    owned: !!g.owned,
+                };
+            }),
             layoutSet: {
                 activeLayoutId: model.num(layoutSet?.layout_set?.active_layout_id ?? layoutSet?.layoutSet?.activeLayoutId ?? layoutSet?.layoutSet?.activeLayoutId),
                 briefs: (layoutSet?.layout_set?.briefs || layoutSet?.layoutSet?.briefs || []).map((b: any) => ({

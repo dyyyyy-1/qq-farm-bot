@@ -161,11 +161,13 @@ function restockable() {
           <div class="w-20 shrink-0 text-xs text-gray-500 dark:text-gray-400">
             {{ slotLabel(s) }}
           </div>
-          <div class="min-w-0 flex-1">
-            <div class="truncate text-sm text-gray-900 dark:text-gray-100">
-              {{ s.dishId ? `菜品 ${s.dishId}` : '空槽' }}
-            </div>
-            <div class="mt-0.5 flex items-center gap-2">
+          <div class="flex min-w-0 flex-1 items-center gap-2">
+            <img v-if="s.dishImage" :src="s.dishImage" class="h-8 w-8 shrink-0 rounded-md object-cover" :alt="s.dishName || ''" loading="lazy">
+            <div class="min-w-0">
+              <div class="truncate text-sm text-gray-900 dark:text-gray-100">
+                {{ s.dishId ? (s.dishName || `菜品 ${s.dishId}`) : '空槽' }}
+              </div>
+              <div class="mt-0.5 flex items-center gap-2">
               <div class="h-1.5 w-24 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
                 <div
                   class="h-full rounded-full"
@@ -175,6 +177,7 @@ function restockable() {
               </div>
               <span class="text-xs text-gray-500 dark:text-gray-400">{{ s.remaining ?? 0 }} / {{ s.capacity ?? 0 }}</span>
               <span v-if="s.unlocked && needOf(s) > 0" class="text-xs text-amber-600 dark:text-amber-400">缺 {{ needOf(s) }}</span>
+              </div>
             </div>
           </div>
           <template v-if="s.unlocked && Number(s.dishId) > 0 && needOf(s) > 0">
@@ -223,10 +226,13 @@ function restockable() {
           :key="l.dispatchId"
           class="flex items-center justify-between gap-3 rounded-md border border-gray-100 px-3 py-2 dark:border-gray-700"
         >
-          <div class="min-w-0">
-            <div class="truncate text-sm text-gray-900 dark:text-gray-100">{{ l.profile?.name || `GID ${l.profile?.gid || '—'}` }}</div>
-            <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-              菜品 {{ l.dishId }} · 已学 {{ l.learnedSec }}s / {{ l.planStudySec }}s · 护盾剩余 {{ Math.max(0, Math.ceil((l.protectionEndAtMs - Date.now()) / 1000)) }}s
+          <div class="flex min-w-0 items-center gap-2">
+            <img v-if="l.dishImage" :src="l.dishImage" class="h-8 w-8 shrink-0 rounded-md object-cover" :alt="l.dishName || ''" loading="lazy">
+            <div class="min-w-0">
+              <div class="truncate text-sm text-gray-900 dark:text-gray-100">{{ l.profile?.name || `GID ${l.profile?.gid || '—'}` }}</div>
+              <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                {{ l.dishName || `菜品 ${l.dishId}` }} · 已学 {{ l.learnedSec }}s / {{ l.planStudySec }}s · 护盾剩余 {{ Math.max(0, Math.ceil((l.protectionEndAtMs - Date.now()) / 1000)) }}s
+              </div>
             </div>
           </div>
           <button

@@ -32,10 +32,13 @@ const time = (sec: number) => (sec ? new Date(sec * 1000).toLocaleString('zh-CN'
           <span class="text-xs text-gray-500 font-normal dark:text-gray-400">{{ furnitures.length }} 件</span>
         </div>
         <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <div v-for="f in furnitures" :key="f.instanceId" class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm dark:border-gray-700 dark:bg-gray-800">
-            <div class="truncate text-gray-900 font-medium dark:text-gray-100">{{ f.itemId }}</div>
-            <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-              Lv.{{ f.level }}<template v-if="f.skinId"> · 皮肤 {{ f.skinId }}</template>
+          <div v-for="f in furnitures" :key="f.instanceId" class="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm dark:border-gray-700 dark:bg-gray-800">
+            <img v-if="f.skinImage || f.image" :src="f.skinImage || f.image" class="h-9 w-9 shrink-0 rounded-md object-cover" :alt="f.name || '家具'" loading="lazy">
+            <div class="min-w-0">
+              <div class="truncate text-gray-900 font-medium dark:text-gray-100">{{ f.name || f.itemId }}</div>
+              <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                Lv.{{ f.level }}<template v-if="f.skinName"> · {{ f.skinName }}</template>
+              </div>
             </div>
           </div>
         </div>
@@ -50,13 +53,16 @@ const time = (sec: number) => (sec ? new Date(sec * 1000).toLocaleString('zh-CN'
           暂无家具商品
         </div>
         <div v-else class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <div v-for="g in goods" :key="g.id" class="rounded-lg border px-3 py-2 text-sm shadow-sm" :class="g.owned ? 'border-orange-300 bg-orange-50 dark:border-orange-700 dark:bg-orange-900/20' : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800'">
-            <div class="flex items-center justify-between gap-2">
-              <span class="truncate text-gray-900 font-medium dark:text-gray-100">商品 {{ g.id }}</span>
-              <span v-if="g.owned" class="shrink-0 text-xs text-orange-600 dark:text-orange-300">已拥有</span>
-              <span v-else-if="!g.unlocked" class="shrink-0 text-xs text-gray-400">未解锁</span>
+          <div v-for="g in goods" :key="g.id" class="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm shadow-sm" :class="g.owned ? 'border-orange-300 bg-orange-50 dark:border-orange-700 dark:bg-orange-900/20' : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800'">
+            <img v-if="g.image" :src="g.image" class="h-10 w-10 shrink-0 rounded-md object-cover" :alt="g.name || '家具'" loading="lazy">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="truncate text-gray-900 font-medium dark:text-gray-100">{{ g.name || `家具 ${g.itemId}` }}</span>
+                <span v-if="g.owned" class="shrink-0 text-xs text-orange-600 dark:text-orange-300">已拥有</span>
+                <span v-else-if="!g.unlocked" class="shrink-0 text-xs text-gray-400">未解锁</span>
+              </div>
+              <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">价格 {{ g.price }} · 限购 {{ g.limitCount }}</div>
             </div>
-            <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">物品 {{ g.itemId }} ×{{ g.itemCount }} · 价格 {{ g.price }} · 限购 {{ g.limitCount }}</div>
           </div>
         </div>
       </section>

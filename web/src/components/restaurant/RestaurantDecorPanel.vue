@@ -31,11 +31,15 @@ const expansion = computed(() => props.data?.expansion || null)
         <span>{{ furnitures.length }} 件家具</span>
       </div>
       <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <div v-for="f in furnitures" :key="f.instanceId" class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm dark:border-gray-700 dark:bg-gray-800">
-          <div class="truncate text-gray-900 font-medium dark:text-gray-100">{{ f.itemId }}</div>
-          <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-            Lv.{{ f.level }}
-            <template v-if="f.placement"> · 区域 {{ f.placement.zoneId }} ({{ f.placement.positionX }},{{ f.placement.positionY }})</template>
+        <div v-for="f in furnitures" :key="f.instanceId" class="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm dark:border-gray-700 dark:bg-gray-800">
+          <img v-if="f.skin?.image || f.image" :src="f.skin?.image || f.image" class="h-9 w-9 shrink-0 rounded-md object-cover" :alt="f.name || '家具'" loading="lazy">
+          <div class="min-w-0">
+            <div class="truncate text-gray-900 font-medium dark:text-gray-100">{{ f.name || f.itemId }}</div>
+            <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+              Lv.{{ f.level }}
+              <template v-if="f.skin?.name"> · {{ f.skin.name }}</template>
+              <template v-if="f.placement"> · 区域 {{ f.placement.zoneId }} ({{ f.placement.positionX }},{{ f.placement.positionY }})</template>
+            </div>
           </div>
         </div>
       </div>

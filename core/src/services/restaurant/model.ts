@@ -14,6 +14,7 @@ export {};
 const { types } = require('../../utils/proto');
 const { getServerTimeSec, toNum } = require('../../utils/utils');
 const { getItemById, getItemImageById } = require('../../config/gameConfig');
+const describe = require('./describe');
 const transport = require('./transport');
 
 function error(code: string, message: string): Error {
@@ -38,11 +39,12 @@ function num(value: any): number {
 function itemDto(item: any) {
     const id = num(item?.id);
     const count = num(item?.count);
+    const info = describe.item(id);
     return {
         id,
         count,
-        name: getItemById(id)?.name || `物品${id}`,
-        image: getItemImageById(id) || '',
+        name: info.name || getItemById(id)?.name || `物品${id}`,
+        image: info.image || getItemImageById(id) || '',
     };
 }
 
@@ -86,21 +88,33 @@ function restaurantDto(raw: any) {
 }
 
 function dishSlotDto(slot: any) {
+    const dishId = num(slot.dish_id || slot.dishId);
+    const info = describe.dish(dishId);
     return {
         slotId: num(slot.slot_id || slot.slotId),
         unlocked: !!slot.unlocked,
         slotType: toNum(slot.slot_type || slot.slotType),
-        dishId: num(slot.dish_id || slot.dishId),
+        dishId,
+        dishName: info.name,
+        dishImage: info.image,
         remaining: num(slot.remaining),
         capacity: num(slot.capacity),
     };
 }
 function orderDto(o: any) {
+    const mainDishId = num(o.main_dish_id || o.mainDishId);
+    const sideDishId = num(o.side_dish_id || o.sideDishId);
+    const main = describe.dish(mainDishId);
+    const side = describe.dish(sideDishId);
     return {
         orderId: num(o.order_id || o.orderId),
         placeId: num(o.place_id || o.placeId),
-        mainDishId: num(o.main_dish_id || o.mainDishId),
-        sideDishId: num(o.side_dish_id || o.sideDishId),
+        mainDishId,
+        mainDishName: main.name,
+        mainDishImage: main.image,
+        sideDishId,
+        sideDishName: side.name,
+        sideDishImage: side.image,
         createdAtMs: num(o.created_at_ms || o.createdAtMs),
         checkoutAtMs: num(o.checkout_at_ms || o.checkoutAtMs),
         clientOrderId: num(o.client_order_id || o.clientOrderId),
@@ -185,9 +199,14 @@ function layoutDto(layout: any) {
     };
 }
 function furnitureDto(f: any) {
+    const itemId = num(f.item_id || f.itemId);
+    const info = describe.item(itemId);
+    const skin = f.skin ? describe.furnitureSkin(f.skin.skin_id ?? f.skin.skinId) : null;
     return {
         instanceId: num(f.instance_id || f.instanceId),
-        itemId: num(f.item_id || f.itemId),
+        itemId,
+        name: info.name,
+        image: info.image,
         level: num(f.level),
         placement: f.placement ? {
             zoneId: num(f.placement.zone_id ?? f.placement.zoneId),
@@ -195,7 +214,7 @@ function furnitureDto(f: any) {
             positionY: num(f.placement.position_y ?? f.placement.positionY),
             direction: toNum(f.placement.direction),
         } : null,
-        skin: f.skin ? { skinId: num(f.skin.skin_id ?? f.skin.skinId) } : null,
+        skin: skin ? { skinId: skin.skinId, furnitureId: skin.furnitureId, name: skin.name, image: skin.image } : null,
         buffs: (f.buffs || []).map(buffDto),
     };
 }

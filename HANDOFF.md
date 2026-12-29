@@ -1,7 +1,27 @@
 # 交接说明（HANDOFF）
 
 > 新会话 / 新工作区从这份文档开始，配合 `RESEARCH-NOTES.md` 使用。
-> 时间：2026-12-28（第三版：餐厅写操作 + 自动补货/结账 + 设置开关）
+> 时间：2026-12-29（第四版：餐厅代号 → 名称/属性/图片）
+>
+> 第四版增量（2026-12-29，离线可复现）：
+> - 新增 `core/scripts/extract-restaurant-config.js`：从 QQ 缓存/官方 CDN 解出 rstRes 的 RSTRestaurantDish /
+>   RSTRestaurantIngredient / RSTRestaurantFurniture / RSTRestaurantFurnitureSkin / RSTRestaurantCuisine / RSTItemInfo
+>   （文本为 base64 + XOR，key 取 game.js InitGlobal.decryptKey=`NQF_SHANGXIANDAMAI_#2026_SECURE`），并下载图片。
+>   产物：`core/src/gameConfig/restaurant/RestaurantConfig.json`（450 菜品 / 78 食材 / 72 家具 / 146 皮肤 / 218 物品名）、
+>   `core/src/gameConfig/restaurant/restaurant-assets.json`（890 张图，含来源 URL 与 sha256）、
+>   `web/public/restaurant/assets/*.png`（约 15.9MB，文件名即契约）。
+> - 新增 `core/src/services/restaurant/describe.ts`（dish/ingredient/furniture/furnitureSkin/item 查名与图）与
+>   `core/src/config/restaurant-config.ts`（配置表索引，含 getDishById/getDishName/getCuisineName 等）。
+> - `model.ts` 的 dishSlotDto / orderDto / furnitureDto / itemDto 增加 dishName/dishImage、mainDishName/sideDishName、
+>   name/image、skin.name/skin.image；`index.ts` 的菜谱（name/image/cuisineName）、工作（偷师/家中客人 dishName）、
+>   仓库（家具/家具商品/skinGoods 的 name/image）、`actions.ts` 的补货预览/结账回执都带上了名称与图片。
+> - 前端：菜谱/工作/仓库/装修/操作面板改用名称+缩略图（`/restaurant/assets/*.png`）；界面不再出现“菜品 1903005”这类裸代号。
+> - 测试：新增 `core/tests/restaurant-config.test.js`（6 用例：配置表、素材 sha256、describe、DTO、回退、静态引用），
+>   餐厅相关共 34 用例全过；`tsc --noEmit`、`vue-tsc`、`pnpm build` 均通过；`current-change-coverage` 通过。
+> - 未做/已知：食材 40002（白萝卜）与 1999036 的图标 URL 在配置里解析不到（`failed:2`），仅保留名称；其余图片全部下载成功。
+> - 2026-12-29 第二轮已 push 到 `origin/main`（1bbe623 为餐厅写操作版本；本轮名图改动尚未 commit）。
+>
+> 第三版说明（2026-12-28 16:40 之后，全部离线可验证）：
 >
 > 第三版增量（2026-12-28 16:40 之后，全部离线可验证）：
 > - 后端写操作 `core/src/services/restaurant/actions.ts`：`restock`（RestockDish，只补已解锁/有菜/未满槽位，缺省补到容量；显式 count 超剩余容量直接拒绝）、
