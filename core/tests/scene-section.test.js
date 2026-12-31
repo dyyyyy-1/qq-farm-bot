@@ -56,7 +56,9 @@ test('worker 统一调度：四个场景的轮询都包在 runInSceneSession 里
     assert.match(worker, /runInSceneSession\('farm', \(\) => runExclusiveAutomationTask\('farm_tick'/);
     assert.match(worker, /runInSceneSession\('friend', \(\) => runFriendTick/);
     assert.match(worker, /runInSceneSession\('ranch', \(\) => runRanchRoutine/);
-    assert.match(worker, /runInSceneSession\('restaurant', \(\) => runRestaurantRoutine/);
+    // 上游餐厅是 requestRestaurantTick()；它同样必须在场景独占锁里调用
+    assert.match(worker, /runInSceneSession\('restaurant', \(\) => \{/);
+    assert.match(worker, /requestRestaurantTick\(\);/);
     // 三个场景进入的先后顺序：farm -> friend -> ranch -> restaurant
     const iFarm = worker.indexOf("runInSceneSession('farm'");
     const iFriend = worker.indexOf("runInSceneSession('friend'");

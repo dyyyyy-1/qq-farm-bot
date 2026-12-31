@@ -1,38 +1,36 @@
-export {};
+/** 餐厅日常自动化的巡查间隔（分钟）。默认沿用上游的 30 分钟：一轮包含好友巡查、偷师等长动作，太密会长期占住场景锁。 */
+export const RESTAURANT_CHECK_MINUTES_DEFAULT = 30;
+export const RESTAURANT_CHECK_MINUTES_LIMITS = { min: 1, max: 60 } as const;
 
-/**
- * QQ 餐厅自动化默认配置（并入 DEFAULT_ACCOUNT_CONFIG.automation，见 config/account-config-rules.ts）。
- * 与牧场一样保守默认：所有改动账号状态的餐厅动作默认关闭。
- */
-export const RESTAURANT_AUTOMATION_DEFAULTS = {
-    // 餐厅总开关（暂停/恢复全部餐厅自动动作，不修改子开关）
-    restaurant_enabled: true,
-    // 自动补货：把已上架且未满的菜品槽位补到容量上限（RestockDish）。
-    restaurant_auto_restock: false,
-    // 自动结账：对到期的 open_orders 发 ProcessOrders（接单 + 加速 + 收银）。
-    restaurant_auto_checkout: false,
-    // 自动摆放：把已拥有但未摆放的家具放到室内空位（保守策略，默认关；只为拿家具分）。
-    restaurant_auto_layout: false,
-    // 巡查间隔（分钟），最小 5。
-    restaurant_check_minutes: 10 as number,
-};
-
-export const RESTAURANT_AUTOMATION_KEYS = Object.keys(RESTAURANT_AUTOMATION_DEFAULTS);
-
-/** 归一化餐厅相关的自动配置值（布尔开关 / 数值间隔）。 */
-export function normalizeRestaurantSetting(key: string, value: unknown): unknown {
-    if (key === 'restaurant_check_minutes') {
-        const n = Math.floor(Number(value));
-        return Number.isFinite(n) && n > 0 ? Math.max(5, Math.min(1440, n)) : RESTAURANT_AUTOMATION_DEFAULTS.restaurant_check_minutes;
-    }
-    return !!value;
+/** 与上游餐厅数值项一致：非数字回落默认，其余取整后钳到 1–60，不因越界拒绝整份配置。 */
+export function normalizeRestaurantCheckMinutes(value: unknown): number {
+    if (typeof value === 'boolean') return RESTAURANT_CHECK_MINUTES_DEFAULT;
+    const parsed = Math.floor(Number(value));
+    if (!Number.isFinite(parsed)) return RESTAURANT_CHECK_MINUTES_DEFAULT;
+    return Math.min(RESTAURANT_CHECK_MINUTES_LIMITS.max, Math.max(RESTAURANT_CHECK_MINUTES_LIMITS.min, parsed));
 }
 
-/** 餐厅自动动作是否处于可执行状态（总开关开 + 对应动作开）。 */
-export function isRestaurantActionActive(automation: any, action: 'restock' | 'checkout' | 'layout'): boolean {
-    if (!automation || automation.restaurant_enabled === false) return false;
-    if (action === 'restock') return !!automation.restaurant_auto_restock;
-    if (action === 'checkout') return !!automation.restaurant_auto_checkout;
-    if (action === 'layout') return !!automation.restaurant_auto_layout;
-    return false;
+// 额度为 0 时不授权相应货币的自动支出。
+export const RESTAURANT_LIMITS = {
+    restaurant_max_actions: [10, 1, 30],
+    restaurant_max_seconds: [20, 5, 90],
+    restaurant_restock_threshold: [30, 0, 99],
+    restaurant_restock_target: [100, 1, 100],
+    restaurant_coin_reserve: [10000, 0, 1000000000],
+    restaurant_coin_limit: [5000, 0, 1000000000],
+    restaurant_coin_daily: [20000, 0, 1000000000],
+    restaurant_voucher_daily: [0, 0, 1000000],
+    restaurant_diamond_daily: [0, 0, 1000000],
+    restaurant_voucher_reserve: [0, 0, 1000000],
+    restaurant_diamond_reserve: [0, 0, 1000000],
+};
+export const RESTAURANT_DEFAULTS = Object.fromEntries(Object.entries(RESTAURANT_LIMITS).map(([k, v]) => [k, v[0]])) as Record<keyof typeof RESTAURANT_LIMITS, number>;
+export function normalizeRestaurantNumber(key: string, value: unknown): number {
+    const [fallback, min, max] = RESTAURANT_LIMITS[key as keyof typeof RESTAURANT_LIMITS];
+    if (value === undefined) return fallback;
+    const n = typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value)) ? Number(value) : NaN;
+    if (Number.isSafeInteger(n) && n >= min && n <= max) return n;
+    if (key.endsWith('_reserve')) return max;
+    if (key.endsWith('_daily') || key.endsWith('_limit')) return 0;
+    return fallback;
 }

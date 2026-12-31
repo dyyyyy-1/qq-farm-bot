@@ -44,7 +44,9 @@ test('admin 路由接线：登录返回持久化 token，改密码轮换，logou
     assert.match(auth, /rotateToken/);
     assert.match(auth, /\/api\/user\/token/);
     const index = fsx.readFileSync(path.join(root, 'core/src/controllers/admin/index.ts'), 'utf8');
-    assert.match(index, /restaurant-routes/);
+    // 餐厅路由自上游起挂在 commerce-routes，不再有独立的 restaurant-routes 文件
+    assert.match(index, /mountCommerceRoutes/);
+    assert.match(fsx.readFileSync(path.join(root, 'core/src/controllers/admin/commerce-routes.ts'), 'utf8'), /\/api\/restaurant/);
     const tokenModelPath = 'core/src/models/admin-token.ts';
     assert.ok(fsx.existsSync(path.join(root, tokenModelPath)));
     const context = fsx.readFileSync(path.join(root, 'core/src/controllers/admin/context.ts'), 'utf8');

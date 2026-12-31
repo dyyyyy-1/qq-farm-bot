@@ -30,6 +30,13 @@ const READ_ONLY_PANEL_METHODS: ReadonlySet<string> = new Set([
     'getPetProtectLogs',
     'getDailyGiftOverview',
     'getRanchState',
+    'getRestaurantState',
+    'getRestaurantCareer',
+    'getRestaurantBag',
+    'getRestaurantTasks',
+    'getRestaurantAutomationReport',
+    'previewRestaurantAutomation',
+    'runRestaurantAutomation',
     'getRanchActivityDirectorySnapshot',
     'getActivityDirectorySnapshot',
     'getActivityCenterSnapshot',
@@ -70,15 +77,6 @@ const READ_ONLY_PANEL_METHODS: ReadonlySet<string> = new Set([
     'queryYishuHuanfuCatalog',
     'queryYishuHuanfuRecords',
     'queryYishuHuanfuShop',
-    'getRestaurantState',
-    'getRestaurantVisitorView',
-    'getRecipeProgress',
-    'getWorkOverview',
-    'getWarehouseOverview',
-    'getLayoutDetail',
-    'getDecorPlan',
-    'previewRestaurantRestock',
-    'operateRestaurant',
 ]);
 
 export interface WorkerApiDispatcherDependencies {
@@ -127,6 +125,33 @@ export class WorkerApiDispatcher {
                 case 'getRanchState':
                     // 打包版的 fork 使用 JSON IPC，会把缺省的好友 GID 编码成 null。
                     result = await require('../services/ranch').getRanchState(args[0], args[1], args[2] ?? undefined);
+                    break;
+                case 'getRestaurantState':
+                    result = await require('../services/restaurant').getRestaurantState(args[0] || 'overview', msg.queueDeadline);
+                    break;
+                case 'operateRestaurant':
+                    result = await require('../services/restaurant').operateRestaurant(args[0], args[1] || {});
+                    break;
+                case 'getRestaurantCareer':
+                    result = await require('../services/restaurant/state').getRestaurantCareerLive();
+                    break;
+                case 'getRestaurantBag':
+                    result = await require('../services/restaurant/state').getRestaurantBagLive();
+                    break;
+                case 'getRestaurantTasks':
+                    result = await require('../services/restaurant/state').getRestaurantTasksLive();
+                    break;
+                case 'getRestaurantAutomationReport':
+                    result = await require('../services/restaurant/auto-budget').automationReport();
+                    break;
+                case 'previewRestaurantAutomation':
+                    result = await require('../services/restaurant/auto-budget').automationPreview();
+                    break;
+                case 'reviewRestaurantAutomation':
+                    result = await require('../services/restaurant/auto-budget').automationReport(args[0]);
+                    break;
+                case 'runRestaurantAutomation':
+                    result = await require('../services/restaurant-automation').runRestaurantAutomation(args[0], args[1] || {});
                     break;
                 case 'clearRanchIllustratedNew':
                     result = await require('../services/ranch/book').clearGiantBookNew();
@@ -334,33 +359,6 @@ export class WorkerApiDispatcher {
         }
                 case 'getDailyGiftOverview':
                     result = await getDailyGiftOverview(args[0] === true);
-                    break;
-                case 'getRestaurantState':
-                    result = await require('../services/restaurant').getRestaurantState();
-                    break;
-                case 'getRestaurantVisitorView':
-                    result = await require('../services/restaurant').getRestaurantVisitorView(args[0]);
-                    break;
-                case 'getRecipeProgress':
-                    result = await require('../services/restaurant').getRecipeProgress();
-                    break;
-                case 'getWorkOverview':
-                    result = await require('../services/restaurant').getWorkOverview();
-                    break;
-                case 'getWarehouseOverview':
-                    result = await require('../services/restaurant').getWarehouseOverview();
-                    break;
-                case 'getLayoutDetail':
-                    result = await require('../services/restaurant').getLayoutDetail(args[0]);
-                    break;
-                case 'getDecorPlan':
-                    result = await require('../services/restaurant').getDecorPlan();
-                    break;
-                case 'previewRestaurantRestock':
-                    result = await require('../services/restaurant').previewRestock(args[0] || {});
-                    break;
-                case 'operateRestaurant':
-                    result = await require('../services/restaurant').operateRestaurantAction(args[0], args[1] || {});
                     break;
                 case 'getRanchActivityDirectorySnapshot':
                     result = await require('../services/activity-center').getRanchActivityDirectorySnapshot();
@@ -576,9 +574,6 @@ export class WorkerApiDispatcher {
                     break;
                 case 'sendTravelInvite':
                     result = await require('../services/activity-center').sendTravelInvite(undefined, args[0]);
-                    break;
-                case 'acceptTravelInvite':
-                    result = await require('../services/activity-center').acceptTravelInvite(undefined, args[0]);
                     break;
                 case 'claimTravelInitialItem':
                     result = await require('../services/activity-center').claimTravelInitialItem();

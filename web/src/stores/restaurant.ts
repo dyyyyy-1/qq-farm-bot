@@ -1,186 +1,159 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import api from '@/api'
+import { useAccountStore } from '@/stores/account'
 
-export type RestaurantView = 'recipes' | 'work' | 'warehouse' | 'decor' | 'ops'
-
-export interface RestaurantTabState {
-  loading: boolean
-  loaded: boolean
-  error: string
-  data: any | null
+function getApiErrorMessage(cause: any, fallback: string): string {
+  const data = cause?.response?.data
+  return String(data?.errorMessage || data?.error || cause?.message || fallback)
 }
 
-const ENDPOINTS: Record<RestaurantView, string> = {
-  recipes: '/api/restaurant/recipes',
-  work: '/api/restaurant/work',
-  warehouse: '/api/restaurant/warehouse',
-  decor: '/api/restaurant/layout',
-  ops: '/api/restaurant',
+export type RestaurantSection = 'overview' | 'opening' | 'battlePass' | 'activity' | 'personal' | 'recipes' | 'warehouse' | 'work' | 'friends' | 'mall' | 'decor' | 'myTasks'
+/** 侧栏入口对应的餐厅大分区；个人、活动下再用页内页签细分到 RestaurantSection。 */
+export type RestaurantPage = 'overview' | 'personal' | 'friends' | 'activity' | 'mall' | 'recipes'
+
+export interface RestaurantOperationResult {
+  status: 'confirmed' | 'skipped'
+  snapshot?: any
+  notice?: string
+  refreshRequired?: boolean
+  sceneRestored?: boolean
+  completed?: number
+  costs?: Array<{ itemId: number, name: string, amount: number, amountText?: string, icon?: string }>
+  rewards?: Array<{ itemId: number, name: string, amount: number, amountText?: string, icon?: string }>
+  visit?: any
+  layoutPreview?: any
+  previewResign?: any
+  trustCheck?: any
 }
 
-function emptyTab(): RestaurantTabState {
-  return { loading: false, loaded: false, error: '', data: null }
-}
-
-/**
- * QQ 餐厅只读巡查 store（第一批：菜谱 / 工作 / 仓库 / 装修）。
- * 只读取，不提供任何写操作；每个页签独立拉取、独立缓存，可按需刷新。
- */
 export const useRestaurantStore = defineStore('restaurant', () => {
-  const restaurant = ref<any | null>(null)
-  const restaurantLoading = ref(false)
-  const restaurantLoaded = ref(false)
-  const restaurantError = ref('')
-  const decorPlan = ref<any | null>(null)
-  const decorPlanLoading = ref(false)
-  const decorPlanError = ref('')
-  const tabs = ref<Record<RestaurantView, RestaurantTabState>>({
-    recipes: emptyTab(),
-    work: emptyTab(),
-    warehouse: emptyTab(),
-    decor: emptyTab(),
-    ops: emptyTab(),
-  })
+  const accounts = useAccountStore()
+  const state = ref<any>(null)
+  const loading = ref(false)
+  const busy = ref(false)
+  const error = ref('')
+  const notice = ref('')
+  const receivedAt = ref(0)
+  const visit = ref<any>(null)
+  const layoutPreview = ref<any>(null)
+  let owner = ''
+  let generation = 0
+  let lastView: RestaurantSection = 'overview'
 
-  let restaurantSeq = 0
-  const tabSeq: Record<RestaurantView, number> = { recipes: 0, work: 0, warehouse: 0, decor: 0, ops: 0 }
-
-  function errorText(error: any, fallback: string): string {
-    return String(error?.response?.data?.error || error?.response?.data?.errorMessage || error?.message || fallback)
+  function ownsRequest(id: string, version: number) {
+    return id === owner && version === generation
   }
 
-  async function fetchRestaurant(accountId: string, force = false): Promise<any | null> {
-    if (!accountId)
-      return null
-    if (restaurantLoaded.value && !force && !restaurantError.value)
-      return restaurant.value
-    const seq = ++restaurantSeq
-    restaurantLoading.value = true
-    restaurantError.value = ''
+  function current(id: string, version: number) {
+    return ownsRequest(id, version) && String(accounts.currentAccountId || '') === id
+  }
+
+  function reset(accountId = '') {
+    generation++
+    owner = accountId
+    lastView = 'overview'
+    state.value = null
+    receivedAt.value = 0
+    loading.value = false
+    busy.value = false
+    error.value = ''
+    notice.value = ''
+    visit.value = null
+    layoutPreview.value = null
+  }
+
+  async function load(accountId: string, view: RestaurantSection = 'overview') {
+    if (!accountId || String(accounts.currentAccountId || '') !== accountId)
+      return
+    if (owner !== accountId)
+      reset(accountId)
+    if (busy.value || (loading.value && lastView === view))
+      return
+    const version = ++generation
+    lastView = view
+    loading.value = true
+    error.value = ''
     try {
-      const { data } = await api.get('/api/restaurant', {
+      const response = await api.get('/api/restaurant', {
+        params: { view },
         headers: { 'x-account-id': accountId },
+        // 等待 Worker 的 45 秒超时响应，保留代理和网络传输余量。
+        timeout: 50000,
         skipErrorToast: true,
       } as any)
-      if (seq !== restaurantSeq)
-        return restaurant.value
-      if (!data?.ok)
-        throw new Error(String(data?.error || '读取餐厅状态失败'))
-      restaurant.value = data.data || null
-      restaurantLoaded.value = true
-      return restaurant.value
-    } catch (e: any) {
-      if (seq === restaurantSeq) {
-        restaurantError.value = errorText(e, '读取餐厅状态失败')
-        restaurantLoaded.value = false
+      if (!response.data?.ok || !response.data.data)
+        throw new Error(response.data?.error || '餐厅数据读取失败')
+      if (current(accountId, version)) {
+        state.value = response.data.data
+        receivedAt.value = Date.now()
+        notice.value = ''
+        if (view !== 'friends')
+          visit.value = null
       }
-      return null
-    } finally {
-      if (seq === restaurantSeq)
-        restaurantLoading.value = false
+    }
+    catch (cause: any) {
+      if (current(accountId, version))
+        error.value = cause?.code === 'ECONNABORTED' ? '餐厅数据读取超时，请稍后重试' : getApiErrorMessage(cause, '餐厅数据读取失败')
+    }
+    finally {
+      if (ownsRequest(accountId, version))
+        loading.value = false
     }
   }
 
-  async function fetchTab(accountId: string, view: RestaurantView, params: Record<string, any> = {}, force = false): Promise<any | null> {
-    if (!accountId)
+  async function reload(accountId: string) {
+    await load(accountId, lastView)
+  }
+
+  async function operate(accountId: string, action: string, input: Record<string, unknown> = {}): Promise<RestaurantOperationResult | null> {
+    if (!accountId || busy.value || loading.value || !current(accountId, generation))
       return null
-    const tab = tabs.value[view]
-    if (tab.loaded && !force && !tab.error && !Object.keys(params).length)
-      return tab.data
-    const seq = ++tabSeq[view]
-    tab.loading = true
-    tab.error = ''
+    const version = generation
+    busy.value = true
+    error.value = ''
+    notice.value = ''
     try {
-      const { data } = await api.get(ENDPOINTS[view], {
-        params,
+      const response = await api.post(`/api/restaurant/${action}`, { ...input, view: lastView }, {
         headers: { 'x-account-id': accountId },
+        timeout: 45000,
         skipErrorToast: true,
       } as any)
-      if (seq !== tabSeq[view])
-        return tab.data
-      if (!data?.ok)
-        throw new Error(String(data?.error || '读取餐厅数据失败'))
-      tab.data = data.data || null
-      tab.loaded = true
-      return tab.data
-    } catch (e: any) {
-      if (seq === tabSeq[view]) {
-        tab.error = errorText(e, '读取餐厅数据失败')
-        tab.loaded = false
-      }
+      if (!response.data?.ok)
+        throw new Error(response.data?.error || '餐厅操作未完成')
+      if (!current(accountId, version))
+        return null
+      const result: RestaurantOperationResult = response.data.data
+      if (result.snapshot)
+        state.value = result.snapshot
+      if (result.visit)
+        visit.value = result.visit
+      if (result.layoutPreview)
+        layoutPreview.value = result.layoutPreview
+      if (action === 'saveLayout')
+        layoutPreview.value = null
+      notice.value = result.notice || '操作完成'
+      receivedAt.value = Date.now()
+      return result
+    }
+    catch (cause) {
+      if (current(accountId, version))
+        error.value = getApiErrorMessage(cause, '餐厅操作未完成，请刷新核对')
       return null
-    } finally {
-      if (seq === tabSeq[view])
-        tab.loading = false
+    }
+    finally {
+      if (ownsRequest(accountId, version))
+        busy.value = false
     }
   }
 
-  /** 装修度规划（GET /api/restaurant/decor-plan）：读服务端 score + 背包 + 商品，纯计算 */
-  async function fetchDecorPlan(accountId: string, force = false): Promise<any | null> {
-    if (!accountId)
-      return null
-    if (decorPlan.value && !force && !decorPlanError.value)
-      return decorPlan.value
-    decorPlanLoading.value = true
-    decorPlanError.value = ''
-    try {
-      const { data } = await api.get('/api/restaurant/decor-plan', {
-        headers: { 'x-account-id': accountId },
-        skipErrorToast: true,
-      } as any)
-      if (!data?.ok)
-        throw new Error(String(data?.error || '读取装修度规划失败'))
-      decorPlan.value = data.data || null
-      return decorPlan.value
-    } catch (e: any) {
-      decorPlanError.value = errorText(e, '读取装修度规划失败')
-      return null
-    } finally {
-      decorPlanLoading.value = false
-    }
+  function clearVisit() {
+    visit.value = null
   }
 
-  async function operate(accountId: string, action: string, body: Record<string, any> = {}): Promise<any> {
-    if (!accountId)
-      throw new Error('缺少账号')
-    const { data } = await api.post(`/api/restaurant/op/${encodeURIComponent(action)}`, body, {
-      headers: { 'x-account-id': accountId },
-      skipErrorToast: true,
-    } as any)
-    if (!data?.ok)
-      throw new Error(String(data?.error || data?.errorMessage || '餐厅操作失败'))
-    return data.data || {}
+  function clearLayoutPreview() {
+    layoutPreview.value = null
   }
 
-  function reset() {
-    restaurantSeq += 1
-    restaurant.value = null
-    restaurantLoaded.value = false
-    restaurantLoading.value = false
-    restaurantError.value = ''
-    decorPlan.value = null
-    decorPlanLoading.value = false
-    decorPlanError.value = ''
-    for (const view of Object.keys(tabs.value) as RestaurantView[]) {
-      tabSeq[view] += 1
-      tabs.value[view] = emptyTab()
-    }
-  }
-
-  return {
-    restaurant,
-    restaurantLoading,
-    restaurantLoaded,
-    restaurantError,
-    tabs,
-    decorPlan,
-    decorPlanLoading,
-    decorPlanError,
-    fetchRestaurant,
-    fetchDecorPlan,
-    fetchTab,
-    operate,
-    reset,
-  }
+  return { state, loading, busy, error, notice, receivedAt, visit, layoutPreview, load, reload, operate, reset, clearVisit, clearLayoutPreview }
 })

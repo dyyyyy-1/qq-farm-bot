@@ -4,7 +4,7 @@ import type { GameScene } from '@/stores/scene'
 import { useSceneStore } from '@/stores/scene'
 
 /**
- * 侧栏顶部的场景切换：农场 / 牧场 / 餐厅。
+ * 侧栏顶部的场景切换：农场 / 牧场。
  *
  * 农场（game_scene_id=1）和牧场（game_scene_id=2）是同一个账号下的两个场景，背包、商店、
  * 图鉴、好友在两边各有一套协议。切换改的是整个应用的浏览场景：侧栏这两个按钮、菜单、标题
@@ -21,7 +21,7 @@ const { scene } = storeToRefs(sceneStore)
 const OPTIONS: Array<{ value: GameScene, label: string, icon: string, hint: string }> = [
   { value: 'farm', label: '农场', icon: 'i-carbon-sprout', hint: '浏览农场：地块、种植、农场好友与活动' },
   { value: 'ranch', label: '牧场', icon: 'i-carbon-wheat', hint: '浏览牧场：栏舍、设施、牧场好友与牧场活动' },
-  { value: 'restaurant', label: '餐厅', icon: 'i-carbon-restaurant', hint: '浏览餐厅：菜谱、工作、仓库与装修' },
+  { value: 'restaurant', label: '餐厅', icon: 'i-carbon-restaurant', hint: '浏览餐厅：经营、菜谱、仓库、员工与好友' },
 ]
 </script>
 
@@ -62,10 +62,10 @@ const OPTIONS: Array<{ value: GameScene, label: string, icon: string, hint: stri
   height: 2rem;
   align-items: center;
   justify-content: center;
-  gap: 0.375rem;
+  gap: 0.25rem;
   border-radius: var(--r-sm);
   color: var(--text-2);
-  font-size: var(--text-meta);
+  font-size: 0.8125rem;
   font-weight: 500;
   transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
 }
