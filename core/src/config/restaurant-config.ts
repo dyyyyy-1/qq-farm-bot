@@ -18,7 +18,7 @@ const { getResourcePath } = require('./runtime-paths');
 
 interface DishConfig { id: number, name: string, type: string, cuisineId: number, exp: number, sellPrice: number, description: string, icon: string, image: string }
 interface IngredientConfig { id: number, name: string, type: number, image: string }
-interface FurnitureConfig { id: number, type: string, score: number, width: number, height: number, name: string, icon: string }
+interface FurnitureConfig { id: number, type: string, score: number, width: number, height: number, name: string, icon: string, placeLayer?: number, defaultDirection?: string, directionMask?: number, canDrag?: boolean }
 interface FurnitureSkinConfig { id: number, furnitureId: number, image: string }
 interface ItemConfig { name: string, icon: string, image: string }
 interface RestaurantConfigFile {
@@ -28,6 +28,8 @@ interface RestaurantConfigFile {
     furnitures: FurnitureConfig[]
     furnitureSkins: FurnitureSkinConfig[]
     items: Record<string, ItemConfig>
+    map?: any
+    zones?: any[]
 }
 
 let loaded: {
@@ -37,6 +39,8 @@ let loaded: {
     furnitures: Map<number, FurnitureConfig>,
     furnitureSkins: Map<number, FurnitureSkinConfig>,
     items: Map<number, ItemConfig>,
+    map: any
+    zones: Map<number, any>
 } | null = null;
 
 function ensureLoaded() {
@@ -50,6 +54,8 @@ function ensureLoaded() {
         furnitures: new Map((raw.furnitures || []).map(f => [Number(f.id), f])),
         furnitureSkins: new Map((raw.furnitureSkins || []).map(s => [Number(s.id), s])),
         items: new Map(Object.entries(raw.items || {}).map(([id, v]) => [Number(id), v])),
+        map: raw.map || null,
+        zones: new Map((raw.zones || []).map((z: any) => [Number(z.id), z])),
     };
     return loaded;
 }
@@ -104,8 +110,35 @@ function getRestaurantItemById(itemId: number | string) {
     return { id: Number(itemId), name: it.name, image: it.image || '', icon: it.icon || '' };
 }
 
+/** 餐厅地图投影参数（RSTRestaurantMap）：网格/瓦片/原点/区域。 */
+function getMapConfig() {
+    return ensureLoaded().map;
+}
+
+/** 区域（RSTRestaurantZone）：名称/允许家具类型/允许朝向。 */
+function getZone(zoneId: number | string) {
+    return ensureLoaded().zones.get(Number(zoneId)) || null;
+}
+
+/** 家具网格信息（供 2.5D 渲染/占用计算）：type/width/height/layer/directionMask。 */
+function getFurnitureGrid(furnitureId: number | string) {
+    const f = ensureLoaded().furnitures.get(Number(furnitureId));
+    if (!f) return null;
+    return {
+        id: f.id, type: f.type, score: f.score, width: f.width, height: f.height,
+        placeLayer: (f as any).placeLayer ?? 0,
+        defaultDirection: (f as any).defaultDirection || '',
+        directionMask: (f as any).directionMask || 15,
+        canDrag: (f as any).canDrag !== false,
+    };
+}
+
 module.exports = {
     getDishById,
+    getMapConfig,
+    getZone,
+    getZones,
+    getFurnitureGrid,
     getDishName,
     getCuisineName,
     getIngredientById,
@@ -113,3 +146,8 @@ module.exports = {
     getFurnitureSkinById,
     getRestaurantItemById,
 };
+
+/** 区域全表（RSTRestaurantZone）。 */
+function getZones(): any[] {
+    return [...ensureLoaded().zones.values()];
+}

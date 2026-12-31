@@ -265,6 +265,7 @@ function createDataProvider(options: DataProviderOptions) {
         getWorkOverview: (accountRef: string) => callWorkerApi(resolveAccountRefId(accountRef), 'getWorkOverview'),
         getWarehouseOverview: (accountRef: string) => callWorkerApi(resolveAccountRefId(accountRef), 'getWarehouseOverview'),
         getLayoutDetail: (accountRef: string, layoutId?: string | number) => callWorkerApi(resolveAccountRefId(accountRef), 'getLayoutDetail', layoutId),
+        getDecorPlan: (accountRef: string) => callWorkerApi(resolveAccountRefId(accountRef), 'getDecorPlan'),
         previewRestaurantRestock: (accountRef: string, input: any) => callWorkerApi(resolveAccountRefId(accountRef), 'previewRestaurantRestock', input),
         operateRestaurant: (accountRef: string, action: string, input: any) => callWorkerApi(resolveAccountRefId(accountRef), 'operateRestaurant', action, input),
         getActivityCenterSnapshot: (accountRef: string) => callWorkerApi(resolveAccountRefId(accountRef), 'getActivityCenterSnapshot'),

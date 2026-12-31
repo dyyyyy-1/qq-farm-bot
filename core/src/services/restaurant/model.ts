@@ -202,12 +202,18 @@ function furnitureDto(f: any) {
     const itemId = num(f.item_id || f.itemId);
     const info = describe.item(itemId);
     const skin = f.skin ? describe.furnitureSkin(f.skin.skin_id ?? f.skin.skinId) : null;
+    const grid = require('../../config/restaurant-config').getFurnitureGrid(itemId);
     return {
         instanceId: num(f.instance_id || f.instanceId),
         itemId,
         name: info.name,
         image: info.image,
         level: num(f.level),
+        furnitureType: grid?.type || '',
+        gridWidth: grid?.width || 1,
+        gridHeight: grid?.height || 1,
+        placeLayer: grid?.placeLayer ?? 0,
+        directionMask: grid?.directionMask ?? 15,
         placement: f.placement ? {
             zoneId: num(f.placement.zone_id ?? f.placement.zoneId),
             positionX: num(f.placement.position_x ?? f.placement.positionX),

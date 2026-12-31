@@ -22,7 +22,7 @@ import { useRestaurantStore } from '@/stores/restaurant'
 const accountStore = useAccountStore()
 const restaurantStore = useRestaurantStore()
 const { currentAccountId } = storeToRefs(accountStore)
-const { restaurant, restaurantLoading, restaurantError, tabs } = storeToRefs(restaurantStore)
+const { restaurant, restaurantLoading, restaurantError, tabs, decorPlan, decorPlanLoading, decorPlanError } = storeToRefs(restaurantStore)
 
 const view = ref<RestaurantView>('recipes')
 const TAB_META: Array<{ value: RestaurantView, label: string, icon: string }> = [
@@ -76,6 +76,9 @@ watch(view, () => {
   // 操作页需要「家中偷师客人」列表来自工作接口
   if (view.value === 'ops' && currentAccountId.value)
     void restaurantStore.fetchTab(currentAccountId.value, 'work')
+  // 装修页需要装修度规划（score + 商品 + 门槛表）
+  if (view.value === 'decor' && currentAccountId.value)
+    void restaurantStore.fetchDecorPlan(currentAccountId.value)
 })
 onMounted(() => {
   loadRestaurant()
@@ -142,7 +145,17 @@ onMounted(() => {
     <RestaurantRecipePanel v-if="view === 'recipes'" :data="tabs.recipes.data" :loading="tabs.recipes.loading" :error="tabs.recipes.error" />
     <RestaurantWorkPanel v-else-if="view === 'work'" :data="tabs.work.data" :loading="tabs.work.loading" :error="tabs.work.error" />
     <RestaurantWarehousePanel v-else-if="view === 'warehouse'" :data="tabs.warehouse.data" :loading="tabs.warehouse.loading" :error="tabs.warehouse.error" />
-    <RestaurantDecorPanel v-else-if="view === 'decor'" :data="tabs.decor.data" :loading="tabs.decor.loading" :error="tabs.decor.error" @reload="loadTab(true)" />
+    <RestaurantDecorPanel
+      v-else-if="view === 'decor'"
+      :data="tabs.decor.data"
+      :loading="tabs.decor.loading"
+      :error="tabs.decor.error"
+      :decor-plan="decorPlan"
+      :decor-plan-loading="decorPlanLoading"
+      :decor-plan-error="decorPlanError"
+      @reload="loadTab(true)"
+      @plan-reload="currentAccountId && restaurantStore.fetchDecorPlan(currentAccountId, true)"
+    />
     <RestaurantOpPanel
       v-else-if="view === 'ops'"
       :account-id="currentAccountId"

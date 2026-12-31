@@ -76,6 +76,7 @@ const READ_ONLY_PANEL_METHODS: ReadonlySet<string> = new Set([
     'getWorkOverview',
     'getWarehouseOverview',
     'getLayoutDetail',
+    'getDecorPlan',
     'previewRestaurantRestock',
     'operateRestaurant',
 ]);
@@ -351,6 +352,9 @@ export class WorkerApiDispatcher {
                     break;
                 case 'getLayoutDetail':
                     result = await require('../services/restaurant').getLayoutDetail(args[0]);
+                    break;
+                case 'getDecorPlan':
+                    result = await require('../services/restaurant').getDecorPlan();
                     break;
                 case 'previewRestaurantRestock':
                     result = await require('../services/restaurant').previewRestock(args[0] || {});

@@ -32,6 +32,9 @@ export const useRestaurantStore = defineStore('restaurant', () => {
   const restaurantLoading = ref(false)
   const restaurantLoaded = ref(false)
   const restaurantError = ref('')
+  const decorPlan = ref<any | null>(null)
+  const decorPlanLoading = ref(false)
+  const decorPlanError = ref('')
   const tabs = ref<Record<RestaurantView, RestaurantTabState>>({
     recipes: emptyTab(),
     work: emptyTab(),
@@ -113,6 +116,31 @@ export const useRestaurantStore = defineStore('restaurant', () => {
     }
   }
 
+  /** 装修度规划（GET /api/restaurant/decor-plan）：读服务端 score + 背包 + 商品，纯计算 */
+  async function fetchDecorPlan(accountId: string, force = false): Promise<any | null> {
+    if (!accountId)
+      return null
+    if (decorPlan.value && !force && !decorPlanError.value)
+      return decorPlan.value
+    decorPlanLoading.value = true
+    decorPlanError.value = ''
+    try {
+      const { data } = await api.get('/api/restaurant/decor-plan', {
+        headers: { 'x-account-id': accountId },
+        skipErrorToast: true,
+      } as any)
+      if (!data?.ok)
+        throw new Error(String(data?.error || '读取装修度规划失败'))
+      decorPlan.value = data.data || null
+      return decorPlan.value
+    } catch (e: any) {
+      decorPlanError.value = errorText(e, '读取装修度规划失败')
+      return null
+    } finally {
+      decorPlanLoading.value = false
+    }
+  }
+
   async function operate(accountId: string, action: string, body: Record<string, any> = {}): Promise<any> {
     if (!accountId)
       throw new Error('缺少账号')
@@ -131,6 +159,9 @@ export const useRestaurantStore = defineStore('restaurant', () => {
     restaurantLoaded.value = false
     restaurantLoading.value = false
     restaurantError.value = ''
+    decorPlan.value = null
+    decorPlanLoading.value = false
+    decorPlanError.value = ''
     for (const view of Object.keys(tabs.value) as RestaurantView[]) {
       tabSeq[view] += 1
       tabs.value[view] = emptyTab()
@@ -143,7 +174,11 @@ export const useRestaurantStore = defineStore('restaurant', () => {
     restaurantLoaded,
     restaurantError,
     tabs,
+    decorPlan,
+    decorPlanLoading,
+    decorPlanError,
     fetchRestaurant,
+    fetchDecorPlan,
     fetchTab,
     operate,
     reset,

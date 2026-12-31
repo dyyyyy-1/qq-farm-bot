@@ -31,7 +31,10 @@ const SERVER = 'https://cdn-resource.nqf.qq.com/release/remote';
 const UUID_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const UUID_VALUES = Object.fromEntries([...UUID_CHARS].map((c, i) => [c, i]));
 const HEX = '0123456789abcdef';
-const TABLES = ['RSTRestaurantDish', 'RSTRestaurantIngredient', 'RSTRestaurantFurniture', 'RSTRestaurantFurnitureSkin', 'RSTRestaurantCuisine', 'RSTItemInfo'];
+const TABLES = ['RSTRestaurantDish', 'RSTRestaurantIngredient', 'RSTRestaurantFurniture', 'RSTRestaurantFurnitureSkin', 'RSTRestaurantCuisine', 'RSTItemInfo',
+    // 装修（P0）：地图/区域/等级门槛/覆盖规则/布局方案
+    'RSTRestaurantMap', 'RSTRestaurantZone', 'RSTRestaurantLevel', 'RSTRestaurantLayoutScheme',
+    'RSTRestaurantFurnitureOverlap', 'RSTRestaurantFurnitureLevelNeed', 'RSTRestaurantFurnitureLevel'];
 
 function parseArgs(argv) {
     return { noImages: argv.includes('--no-images'), force: argv.includes('--force') };
@@ -292,6 +295,12 @@ async function main() {
             height: Number(row.grid_size?.height) || 1,
             name: item?.name || '',
             icon: item?.icon_res || '',
+            placeLayer: Number(row.place_layer) || 0,
+            defaultDirection: row.default_direction || '',
+            directionMask: Number(row.direction_mask) || 0,
+            stateMap: row.stateMap || '',
+            canDrag: row.canDrag !== false,
+            isNormal: !!row.isNoraml,
         });
     }
     const furnitureSkins = [];
@@ -318,6 +327,18 @@ async function main() {
     const config = {
         source: { client: path.basename(source), extractedAt: new Date().toISOString() },
         dishes, ingredients, cuisines, furnitures, furnitureSkins, items,
+        // 装修（P0）：地图投影参数、区域、等级门槛、布局方案、覆盖规则、家具等级
+        map: (tables.RSTRestaurantMap || [])[0] || null,
+        zones: (tables.RSTRestaurantZone || []).map(z => ({
+            id: Number(z.id), name: z.name || '',
+            allowedFurnitureTypes: String(z.allowed_furniture_types || '').split(';').filter(Boolean).map(Number),
+            allowedDirection: Number(z.allowed_direction) || 0,
+        })),
+        levels: tables.RSTRestaurantLevel || [],
+        layoutSchemes: tables.RSTRestaurantLayoutScheme || [],
+        furnitureOverlap: tables.RSTRestaurantFurnitureOverlap || [],
+        furnitureLevelNeed: tables.RSTRestaurantFurnitureLevelNeed || [],
+        furnitureLevels: tables.RSTRestaurantFurnitureLevel || [],
     };
     fs.writeFileSync(path.join(configDir, 'RestaurantConfig.json'), JSON.stringify(config, null, 1), 'utf8');
     fs.writeFileSync(path.join(configDir, 'restaurant-assets.json'), JSON.stringify(images, null, 1), 'utf8');

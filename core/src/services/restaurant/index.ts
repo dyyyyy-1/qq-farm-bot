@@ -254,11 +254,17 @@ async function getWarehouseOverview() {
             furnitureGoods: (inventory?.furniture_goods || inventory?.furnitureGoods || []).map((g: any) => {
                 const itemId = model.num(g.item_id ?? g.itemId);
                 const info = describe.restaurantItem(itemId);
+                const grid = restaurantConfig.getFurnitureGrid(itemId);
                 return {
                     id: model.num(g.id),
                     itemId,
                     name: info.name,
                     image: info.image,
+                    furnitureType: grid?.type || '',
+                    gridWidth: grid?.width || 1,
+                    gridHeight: grid?.height || 1,
+                    placeLayer: grid?.placeLayer ?? 0,
+                    directionMask: grid?.directionMask ?? 15,
                     itemCount: model.num(g.item_count ?? g.itemCount),
                     price: model.num(g.price),
                     limitCount: model.num(g.limit_count ?? g.limitCount),
@@ -280,6 +286,7 @@ async function getWarehouseOverview() {
                     itemId,
                     name: info.name || skinInfo.name,
                     image: info.image || skinInfo.image,
+                    furnitureId: skinInfo.furnitureId,
                     price: model.num(g.price),
                     unlocked: !!g.unlocked,
                     owned: !!g.owned,
@@ -319,8 +326,26 @@ async function getLayoutDetail(layoutId?: string | number) {
             serverTime: model.getServerTimeSec(),
             layout: model.layoutDto(reply?.layout),
             expansion: model.expansionDto(reply?.expansion),
+            map: restaurantConfig.getMapConfig(),
+            zones: mapZones(),
         };
     });
+}
+
+/** 区域列表（供布局图按 zone 渲染/校验）。 */
+function mapZones() {
+    const map = restaurantConfig.getMapConfig();
+    const segments = String(map?.zones || '').split(';').filter(Boolean).map((seg: string) => {
+        const [zoneId, layer, x, y, cols, rows] = seg.split(':').map(Number);
+        return { zoneId, layer, x, y, cols, rows };
+    });
+    const zones = restaurantConfig.getZones();
+    return zones.map((z: any) => ({
+        id: Number(z.id), name: z.name || '',
+        allowedFurnitureTypes: z.allowedFurnitureTypes || [],
+        allowedDirection: z.allowedDirection ?? 15,
+        segments: segments.filter((s: any) => s.zoneId === Number(z.id)),
+    }));
 }
 
 module.exports = {
@@ -331,4 +356,57 @@ module.exports = {
     getWorkOverview,
     getWarehouseOverview,
     getLayoutDetail,
+    getDecorPlan,
 };
+
+
+/**
+ * 装修度规划（P0-2）：读取服务端装修数据后调用纯函数 decor-plan 计算性价比。
+ * 依赖：餐厅状态 score + GetBuildInventory + （可选）GetDecorLevelRewards 门槛表。
+ * 货币余额通过 state 中的 coins（见 getCoinBalance）读取；拿不到时只算 0 并标 blocked，不伪造。
+ */
+async function getDecorPlan() {
+    return transport.inRestaurant(async () => {
+        const state = await transport.rpc('restaurant');
+        const inventory = await transport.rpc('buildInventory');
+        let rewards: any[] = [];
+        try {
+            const rr = await transport.rpc('decorLevelRewards');
+            rewards = (rr?.levels || []).map((l: any) => ({ level: model.num(l.level), requiredScore: model.num(l.required_score ?? l.requiredScore) }));
+        } catch (e: any) {
+            transport.logWarn('餐厅', `装修度门槛表读取失败: ${e?.message || e}`);
+        }
+        const r = model.restaurantDto(state?.restaurant || state);
+        const coin = model.num(state?.restaurant?.profile?.coin ?? state?.coin ?? 0);
+        const plans = {
+            score: r.score,
+            rewards,
+            instances: (inventory?.furnitures || []).map((f: any) => ({
+                instanceId: model.num(f.instance_id ?? f.instanceId),
+                itemId: model.num(f.item_id ?? f.itemId),
+                level: model.num(f.level),
+                zoneId: f.placement ? model.num(f.placement.zone_id ?? f.placement.zoneId) : undefined,
+                positionX: f.placement ? model.num(f.placement.position_x ?? f.placement.positionX) : undefined,
+            })),
+            furnitureGoods: (inventory?.furniture_goods || inventory?.furnitureGoods || []).map((g: any) => ({
+                id: model.num(g.id), itemId: model.num(g.item_id ?? g.itemId),
+                price: model.num(g.price), limitCount: model.num(g.limit_count ?? g.limitCount),
+                boughtNum: model.num(g.bought_num ?? g.boughtNum), unlocked: !!g.unlocked,
+            })),
+            skinGoods: (inventory?.skin_goods || inventory?.skinGoods || []).map((g: any) => ({
+                id: model.num(g.id), itemId: model.num(g.item_id ?? g.itemId),
+                price: model.num(g.price), unlocked: !!g.unlocked, owned: !!g.owned,
+            })),
+            balances: [{ currencyId: 1034, amount: coin }],
+        };
+        return {
+            serverTime: model.getServerTimeSec(),
+            score: r.score,
+            coin,
+            plan: require('./decor-plan').planNextDecorLevel(
+                plans.score, plans.rewards, plans.instances, plans.furnitureGoods, plans.skinGoods, plans.balances,
+            ),
+        };
+    });
+}
+

@@ -32,6 +32,7 @@ function mountRestaurantRoutes(app: Application, ctx: AdminContext): void {
     app.get('/api/restaurant/work', withAccount((accountId: string) => ctx.provider.getWorkOverview(accountId)));
     app.get('/api/restaurant/warehouse', withAccount((accountId: string) => ctx.provider.getWarehouseOverview(accountId)));
     app.get('/api/restaurant/layout', withAccount((accountId: string, req: Request) => ctx.provider.getLayoutDetail(accountId, req.query.layoutId === undefined ? undefined : String(req.query.layoutId))));
+    app.get('/api/restaurant/decor-plan', withAccount((accountId: string) => ctx.provider.getDecorPlan(accountId)));
 
     // 写操作：补货报价（只读预览，不发送写 RPC）
     app.post('/api/restaurant/restock/quote', withAccount((accountId: string, req: Request) => ctx.provider.previewRestaurantRestock(accountId, req.body || {})));
