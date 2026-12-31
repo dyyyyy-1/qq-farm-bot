@@ -153,6 +153,7 @@ onMounted(() => {
       :decor-plan="decorPlan"
       :decor-plan-loading="decorPlanLoading"
       :decor-plan-error="decorPlanError"
+      :account-id="currentAccountId"
       @reload="loadTab(true)"
       @plan-reload="currentAccountId && restaurantStore.fetchDecorPlan(currentAccountId, true)"
     />

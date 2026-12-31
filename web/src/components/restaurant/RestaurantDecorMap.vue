@@ -15,7 +15,9 @@ const props = defineProps<{
   data: any | null
   map: any | null
   zones: any[]
+  selectedId?: number | null
 }>()
+const emit = defineEmits<{ pick: [furniture: any] }>()
 
 const TILE_W = computed(() => Number(props.map?.grid?.tile_width) || 218)
 const TILE_H = computed(() => Number(props.map?.grid?.tile_height) || 108)
@@ -218,8 +220,26 @@ function zoneLabel(zone: any) {
             </text>
           </template>
           <!-- 家具（按等距深度从后到前） -->
-          <g v-for="f in indoorPlaced" :key="f.key" :transform="`translate(${f.sx}, ${f.sy})`">
+          <g
+            v-for="f in indoorPlaced"
+            :key="f.key"
+            class="cursor-pointer"
+            :transform="`translate(${f.sx}, ${f.sy})`"
+            @click="emit('pick', furnitures.find((x: any) => x.instanceId === Number(f.key)))"
+          >
             <ellipse cx="0" cy="0" :rx="Math.max(18, f.w * 22)" :ry="Math.max(8, f.h * 10)" fill="#000" opacity="0.12" />
+            <rect
+              v-if="selectedId === Number(f.key)"
+              :x="-(f.w * 44) / 2 - 4"
+              :y="-(f.h * 44) / 2 - 22"
+              :width="f.w * 44 + 8"
+              :height="f.h * 44 + 8"
+              rx="6"
+              fill="none"
+              stroke="#f97316"
+              stroke-width="3"
+              stroke-dasharray="6 3"
+            />
             <image
               v-if="f.image"
               :href="f.image"

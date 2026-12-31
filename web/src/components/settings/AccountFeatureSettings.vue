@@ -1183,6 +1183,22 @@ watch(() => props.currentAccountId, loadQixiFriends)
                       aria-label="自动结账"
                     />
                   </div>
+                  <div class="min-w-0 flex items-center justify-between gap-4 border border-gray-100 rounded-lg bg-gray-50/70 px-3 py-2.5 dark:border-gray-700 dark:bg-gray-900/40">
+                    <div class="min-w-0">
+                      <div class="text-sm text-gray-800 font-medium leading-5 dark:text-gray-200">
+                        自动布置
+                      </div>
+                      <p class="mt-1 text-xs text-gray-500 leading-5 dark:text-gray-400">
+                        把已拥有未摆放且带装修分的家具放到室内空位（保守策略，每轮最多 3 件，不改已有布局）
+                      </p>
+                    </div>
+                    <BaseSwitch
+                      v-model="automation.automation.restaurant_auto_layout"
+                      class="shrink-0"
+                      :disabled="automation.automation.restaurant_enabled === false"
+                      aria-label="自动布置"
+                    />
+                  </div>
                 </div>
                 <div class="grid gap-3 sm:grid-cols-2">
                   <BaseInput

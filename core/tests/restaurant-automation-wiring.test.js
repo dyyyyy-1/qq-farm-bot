@@ -11,7 +11,7 @@ const { RESTAURANT_AUTOMATION_DEFAULTS, normalizeRestaurantSetting, isRestaurant
 const ROOT = path.resolve(__dirname, '../..');
 const read = relative => fs.readFileSync(path.join(ROOT, relative), 'utf8');
 
-const KEYS = ['restaurant_enabled', 'restaurant_auto_restock', 'restaurant_auto_checkout'];
+const KEYS = ['restaurant_enabled', 'restaurant_auto_restock', 'restaurant_auto_checkout', 'restaurant_auto_layout'];
 
 test('餐厅开关已进自动化白名单，保存后可原样回读', () => {
     for (const key of KEYS) {
@@ -27,6 +27,7 @@ test('餐厅开关已进自动化白名单，保存后可原样回读', () => {
 test('餐厅开关默认关闭：补货与结账都要用户主动开启', () => {
     assert.equal(RESTAURANT_AUTOMATION_DEFAULTS.restaurant_auto_restock, false);
     assert.equal(RESTAURANT_AUTOMATION_DEFAULTS.restaurant_auto_checkout, false);
+    assert.equal(RESTAURANT_AUTOMATION_DEFAULTS.restaurant_auto_layout, false);
     assert.equal(DEFAULT_ACCOUNT_CONFIG.automation.restaurant_auto_restock, false);
     assert.equal(DEFAULT_ACCOUNT_CONFIG.automation.restaurant_auto_checkout, false);
 });

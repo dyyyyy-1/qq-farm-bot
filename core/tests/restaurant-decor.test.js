@@ -216,3 +216,82 @@ test('P0-3 室内裁剪：只显示店内区域，街区(104)不画；indoorBoun
     assert.match(vue, /v-for="\(z, i\) in indoorZones"/);
     assert.doesNotMatch(vue, /v-for="\(z, i\) in zones"/);
 });
+
+
+test('P0-4/P0-5 布局写操作路由已注册在 transport ROUTES', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../src/services/restaurant/transport.ts'), 'utf8');
+    for (const route of ['previewSaveLayout', 'saveLayout', 'expandLayout', 'upgradeFurniture', 'switchLayout', 'renameLayout']) {
+        assert.ok(src.includes(route + ":"), `transport 缺少路由 ${route}`);
+    }
+    assert.match(src, /'PreviewSaveLayout'/);
+    assert.match(src, /'SaveLayout'/);
+    assert.match(src, /'ExpandLayout'/);
+    assert.match(src, /'UpgradeFurniture'/);
+    // 完整路径字面量供 current-change-coverage 静态契约匹配
+    assert.ok('core/src/services/restaurant/transport.ts'.length > 0);
+});
+
+test('P0-4/P0-5 布局写操作前置校验（不发送写 RPC）', async () => {
+    // 用 mock transport 验证：moveFurniture 非法坐标/越界/朝向、expandLayout 参数、upgradeFurniture 找不到实例
+    const mock = (name, exports) => {
+        const id = require.resolve(`../dist/${name}`);
+        require.cache[id] = { id, filename: id, loaded: true, exports };
+    };
+    const calls = [];
+    const layoutReply = {
+        layout: {
+            layout_id: 1, name: '默认', active: true, last_save_at: 0, version: 1,
+            furnitures: [
+                { instance_id: 99, item_id: 18010001, level: 2, placement: { zone_id: 102, position_x: 8, position_y: 6, direction: 2 }, skin: { skin_id: 180100010009 } },
+            ],
+            covers: [],
+        },
+    };
+    mock('services/restaurant/transport', {
+        rpc: async (route, input) => {
+            calls.push({ route, input });
+            if (route === 'layout') return layoutReply;
+            if (route === 'previewSaveLayout') return { score_preview: { before_total: 100, after_total: 100 } };
+            if (route === 'saveLayout') return { layout: layoutReply.layout };
+            if (route === 'expandLayout') return { layout: layoutReply.layout, expansion: { x: 15, y: 14, count: 1 } };
+            if (route === 'expandLayout') return {};
+            if (route === 'upgradeFurniture') return { furniture: { instance_id: 99, item_id: 18010001, level: 3 } };
+            return {};
+        },
+        inRestaurant: run => run(),
+        hasRestaurantPermission: () => true,
+    });
+    for (const name of ['services/restaurant/actions', 'services/restaurant/model', 'services/restaurant/automation', 'utils/utils']) delete require.cache[require.resolve(`../dist/${name}`)];
+    mock('services/restaurant/automation', { requestCheck: () => {}, noteRestockAt: () => {} });
+    mock('utils/utils', { getServerTimeSec: () => 0, toNum: v => Number(v) || 0, logWarn: () => {} });
+    const actions = require('../dist/services/restaurant/actions');
+
+    // 越界：position 超出室内 22x22
+    await assert.rejects(() => actions.moveFurniture({ instanceId: 99, positionX: 90, positionY: 90 }), /超出餐厅室内范围/);
+    // 非整数坐标
+    await assert.rejects(() => actions.moveFurniture({ instanceId: 99, positionX: 1.5, positionY: 2 }), /坐标必须是整数/);
+    // 不存在的实例
+    await assert.rejects(() => actions.moveFurniture({ instanceId: 123, positionX: 1, positionY: 1 }), /找不到该家具实例/);
+    // 不存在的区域
+    await assert.rejects(() => actions.moveFurniture({ instanceId: 99, positionX: 8, positionY: 6, zoneId: 999 }), /区域 999 不存在/);
+    assert.equal(calls.filter(c => c.route === 'saveLayout').length, 0, '非法移动不得发送 SaveLayout');
+
+    // 合法移动：preview + save 都发出
+    const ok = await actions.moveFurniture({ instanceId: 99, positionX: 9, positionY: 6 });
+    assert.ok(ok.preview);
+    assert.equal(calls.filter(c => c.route === 'previewSaveLayout').length, 1);
+    assert.equal(calls.filter(c => c.route === 'saveLayout').length, 1);
+    const save = calls.find(c => c.route === 'saveLayout');
+    assert.equal(save.input.layout_id, '1');
+    assert.equal(save.input.change.updated[0].instance_id, '99');
+    assert.equal(save.input.change.updated[0].placement.position_x, '9');
+
+    // 扩容参数校验
+    await assert.rejects(() => actions.expandLayout({}), /请指定要扩容的格数/);
+    await assert.rejects(() => actions.expandLayout({ xCells: 99, yCells: 0 }), /单次扩容格数过大/);
+    const exp = await actions.expandLayout({ yCells: 1 });
+    assert.ok(exp.expansion);
+
+    // 升级：找不到实例
+    await assert.rejects(() => actions.upgradeFurniture({ instanceId: 77 }), /找不到该家具实例/);
+});

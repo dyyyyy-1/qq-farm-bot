@@ -54,6 +54,14 @@ const ROUTES: Record<string, [string, string, string, string?]> = {
     layout: ['restaurantpb.RestaurantBuildService', 'GetLayout', 'GetLayout'],
     furnitureLimits: ['restaurantpb.RestaurantBuildService', 'GetFurnitureLimits', 'GetFurnitureLimits'],
     decorLevelRewards: ['restaurantpb.RestaurantBuildService', 'GetDecorLevelRewards', 'GetDecorLevelRewards'],
+    // 布局写操作（P0-4/P0-5）：字段号来自 game.js 生成代码 + restaurantpb.proto
+    previewSaveLayout: ['restaurantpb.RestaurantBuildService', 'PreviewSaveLayout', 'PreviewSaveLayout'],
+    saveLayout: ['restaurantpb.RestaurantBuildService', 'SaveLayout', 'SaveLayout'],
+    switchLayout: ['restaurantpb.RestaurantBuildService', 'SwitchLayout', 'SwitchLayout'],
+    buyLayout: ['restaurantpb.RestaurantBuildService', 'BuyLayout', 'BuyLayout'],
+    expandLayout: ['restaurantpb.RestaurantBuildService', 'ExpandLayout', 'ExpandLayout'],
+    upgradeFurniture: ['restaurantpb.RestaurantBuildService', 'UpgradeFurniture', 'UpgradeFurniture'],
+    renameLayout: ['restaurantpb.RestaurantBuildService', 'RenameLayout', 'RenameLayout'],
     // 订单 / 社交
     processOrders: ['restaurantpb.RestaurantOrderService', 'ProcessOrders', 'ProcessOrders'],
     moochDish: ['restaurantpb.RestaurantSocialService', 'MoochDish', 'MoochDish'],

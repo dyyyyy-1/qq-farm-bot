@@ -11,6 +11,8 @@ export const RESTAURANT_AUTOMATION_DEFAULTS = {
     restaurant_auto_restock: false,
     // 自动结账：对到期的 open_orders 发 ProcessOrders（接单 + 加速 + 收银）。
     restaurant_auto_checkout: false,
+    // 自动摆放：把已拥有但未摆放的家具放到室内空位（保守策略，默认关；只为拿家具分）。
+    restaurant_auto_layout: false,
     // 巡查间隔（分钟），最小 5。
     restaurant_check_minutes: 10 as number,
 };
@@ -27,9 +29,10 @@ export function normalizeRestaurantSetting(key: string, value: unknown): unknown
 }
 
 /** 餐厅自动动作是否处于可执行状态（总开关开 + 对应动作开）。 */
-export function isRestaurantActionActive(automation: any, action: 'restock' | 'checkout'): boolean {
+export function isRestaurantActionActive(automation: any, action: 'restock' | 'checkout' | 'layout'): boolean {
     if (!automation || automation.restaurant_enabled === false) return false;
     if (action === 'restock') return !!automation.restaurant_auto_restock;
     if (action === 'checkout') return !!automation.restaurant_auto_checkout;
+    if (action === 'layout') return !!automation.restaurant_auto_layout;
     return false;
 }

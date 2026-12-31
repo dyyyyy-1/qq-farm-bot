@@ -92,18 +92,18 @@
     (`direction_mask` 4 bit) 从官方 Prefab 或抓包 `Placement` 反推后再定**。
   - 支持点击/悬停高亮物件、按 `place_layer` 叠放、显示 `place_layer` 与遮挡；无 `placement` 的物件放“未摆放”区。
   - 视觉复用 `web/public/restaurant/assets/item_*.png` 与 `furniture_*.png`。
-- [ ] **P0-4 布局编辑与保存（后端 + 前端）**
+- [x] **P0-4 布局编辑与保存（后端 + 前端）** ✅ 2026-12-31：后端 `actions.moveFurniture`（读当前布局→整数/室内边界/区域/朝向校验→PreviewSaveLayout 看 before/after 总分（降分拒绝 `RESTAURANT_SCORE_DOWN`）→SaveLayout）+ `switchLayout`/`renameLayout`；transport 路由 + proto 类型注册；前端装修面板加「编辑家具」区（点选家具→改 X/Y/区域/朝向→保存移动），DecorMap 支持点选与选中高亮。**注：抓包里没有 SaveLayout/PreviewSaveLayout 帧，字段号来自 proto；真机保存需用户验证。**
   - 先做「移动/旋转/移除」单物件编辑：`PreviewSaveLayout` 得到 `before/after_total` 比当前高才允许
     `SaveLayout`（服务端校验是最终防线）；每次保存后重新读 `GetLayout` + `GetBuildInventory` 刷新。
   - 编辑器前端先做坐标/方向下拉（不依赖拖拽）；拖拽（`pointermove` 吸附格点）第二阶段再做。
   - 遵守约定：手工入口与自动化共用同一后端动作，不允许前端绕过。
-- [ ] **P0-5 扩容与升级**
+- [x] **P0-5 扩容与升级** ✅ 2026-12-31：`actions.expandLayout`（ExpandLayout{x_cells,y_cells}，校验非零且 ≤50 格）、`actions.upgradeFurniture`（校验实例存在，带下一级 levelNeed 提示）；`operateRestaurantAction` 已含 moveFurniture/expandLayout/upgradeFurniture；前端编辑区有「升级 Lv.N+1」与「扩容 +1 格（垂直）」按钮。**扩容价格字段协议没有，未做费用预估。**
   - `ExpandLayout{x_cells,y_cells}`、`UpgradeFurniture{instance_id}` 接入 `POST /api/restaurant/op/*`；
     升级前做 `Preview`（若协议无 preivew，先在本地算素材与数量，再让服务端拒绝兜底）。
-- [ ] **P0-6 自动化（可选，默认关）**
+- [x] **P0-6 自动化（可选，默认关）** ✅ 2026-12-31：`restaurant_auto_layout` 开关（默认关）；`automation.autoLayout` 保守策略：已拥有未摆放且 score>0 的家具按贪心放室内空位（每轮最多 3 件，只走 added 不改已有布局，降分取消）；设置页餐厅卡片加「自动布置」开关。
   - 目标：自动布置 furniture 中“未摆放且加分会最大化”的物件，不动已有家具布局。
   - 先提供配置开关 `restaurant_auto_layout`；不默认开启；只做“把背包未摆放物件放到空位”的保守策略。
-- [ ] **P0-7 验收**
+- [ ] **P0-7 验收**（离线部分已做：单测/类型/构建；真机布局保存、扩容、升级、自动布置需用户人工验收）
   - 单测：装修度计算、`PreviewSaveLayout`/`SaveLayout` 请求体与抓包一致、`ExpandLayout`/`UpgradeFurniture` 的校验；
   - 前端类型检查 + 构建；页面在**无 layout、有 layout、满格、长名称**下渲染不破；
   - 真机由用户人工验收（Code 需重新同步）。
@@ -264,4 +264,5 @@
 |---|---|
 | 2026-12-31 | 初版：梳理现状与 P0–P3 优先级；P0=装修（2.5D+装修度计算），P1=任务/分享，P2=商城/仓库，P3=工作/菜谱，活动延后 |
 | 2026-12-31 | P0-1/P0-2/P0-3 完成（离线验证）：地图/区域配置提取、家具网格归一化、装修度计算引擎（口径经抓包验证）、2.5D 布局图与装修度面板；测试 `restaurant-decor.test.js`（9 用例） |
-| 2026-12-31 | 用户反馈：① 服务/账号进程开不起来（旧 Code 400 一次性；非代码问题）② 农场/牧场/餐厅轮询不得并发，否则可能风控 → 记为横切第 8 条，待实现场景独占轮询锁 |
+| 2026-12-31 | 用户反馈：① 服务/账号进程开不起来（旧 Code 400 一次性；非代码问题）② 农场/牧场/餐厅轮询不得并发，否则可能风控 → 场景独占轮询锁已实现 |
+| 2026-12-31 | P0-4/P0-5/P0-6 完成（离线验证）：moveFurniture/expandLayout/upgradeFurniture/switchLayout/renameLayout、编辑面板、扩容/升级按钮、restaurant_auto_layout 自动布置；测试 `restaurant-decor.test.js`（12 用例） |

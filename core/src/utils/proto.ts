@@ -586,6 +586,11 @@ async function loadProto(): Promise<void> {
         'GetDecorLevelRewardsRequest', 'GetDecorLevelRewardsReply', 'DecorLevelReward',
         'GetLayoutSetRequest', 'GetLayoutSetReply', 'LayoutSet', 'LayoutBrief', 'LayoutProduct',
         'GetLayoutRequest', 'GetLayoutReply', 'Layout', 'Cover',
+        // 布局写操作（P0-4/P0-5）
+        'PreviewSaveLayoutRequest', 'PreviewSaveLayoutReply', 'LayoutChange', 'LayoutScorePreview',
+        'SaveLayoutRequest', 'SaveLayoutReply', 'SwitchLayoutRequest', 'SwitchLayoutReply',
+        'BuyLayoutRequest', 'BuyLayoutReply', 'ExpandLayoutRequest', 'ExpandLayoutReply',
+        'UpgradeFurnitureRequest', 'UpgradeFurnitureReply', 'RenameLayoutRequest', 'RenameLayoutReply',
         'DishSlots', 'DishSlot', 'RestaurantProfile', 'RestaurantBrief', 'RestaurantRenameInfo',
         'SocialView', 'MoochStatus', 'SocialItem', 'Trash', 'Order', 'ProcessOrdersRequest', 'ProcessOrdersReply', 'PlaceOrder',
         'RestockDishRequest', 'RestockDishSlot', 'RestockDishReply',

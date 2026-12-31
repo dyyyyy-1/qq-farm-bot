@@ -5,8 +5,9 @@
  * - 装修度规划（GET /api/restaurant/decor-plan）：离下一档还差多少、按性价比推荐买什么/摆什么
  * - 原家具列表（名称/等级/皮肤/坐标）
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import RestaurantDecorMap from '@/components/restaurant/RestaurantDecorMap.vue'
+import { useRestaurantStore } from '@/stores/restaurant'
 
 const props = defineProps<{
   data: any | null
@@ -15,8 +16,94 @@ const props = defineProps<{
   decorPlan?: any | null
   decorPlanLoading?: boolean
   decorPlanError?: string
+  accountId?: string | number | null
 }>()
 const emit = defineEmits<{ reload: []; planReload: [] }>()
+const store = useRestaurantStore()
+const selectedId = ref<number | null>(null)
+const editX = ref(0)
+const editY = ref(0)
+const editDir = ref(0)
+const editZone = ref(0)
+const editFeedback = ref('')
+const editTone = ref<'ok' | 'error'>('ok')
+const savingEdit = ref(false)
+const selected = computed(() => furnitures.value.find((f: any) => f.instanceId === selectedId.value) || null)
+const indoorBounds = computed(() => (props.data as any)?.indoorBounds || null)
+
+function selectFurniture(f: any) {
+  selectedId.value = f.instanceId
+  const p = f.placement || {}
+  editX.value = Number(p.positionX || 0)
+  editY.value = Number(p.positionY || 0)
+  editDir.value = Number(p.direction || 0)
+  editZone.value = Number(p.zoneId || 0)
+  editFeedback.value = ''
+}
+function feedback(text: string, tone: 'ok' | 'error' = 'ok') {
+  editFeedback.value = text
+  editTone.value = tone
+}
+async function saveMove() {
+  if (!selected.value || !props.accountId)
+    return
+  savingEdit.value = true
+  editFeedback.value = ''
+  try {
+    const data = await store.operate(String(props.accountId), 'moveFurniture', {
+      instanceId: selected.value.instanceId,
+      positionX: editX.value,
+      positionY: editY.value,
+      direction: editDir.value,
+      zoneId: editZone.value,
+    })
+    const preview = data?.preview
+    feedback(`已保存：${selected.value.name || selected.value.itemId} → (${editX.value},${editY.value})${preview ? `，装修度 ${preview.beforeTotal} → ${preview.afterTotal}` : ''}`, 'ok')
+    emit('reload')
+    emit('planReload')
+  }
+  catch (e: any) {
+    feedback(String(e?.message || '保存失败'), 'error')
+  }
+  finally {
+    savingEdit.value = false
+  }
+}
+async function doUpgrade() {
+  if (!selected.value || !props.accountId)
+    return
+  savingEdit.value = true
+  editFeedback.value = ''
+  try {
+    const data = await store.operate(String(props.accountId), 'upgradeFurniture', { instanceId: selected.value.instanceId })
+    feedback(`已升级 ${selected.value.name || ''} → Lv.${data?.nextLevel || '?'}`, 'ok')
+    emit('reload')
+    emit('planReload')
+  }
+  catch (e: any) {
+    feedback(String(e?.message || '升级失败'), 'error')
+  }
+  finally {
+    savingEdit.value = false
+  }
+}
+async function doExpand() {
+  if (!props.accountId)
+    return
+  savingEdit.value = true
+  editFeedback.value = ''
+  try {
+    await store.operate(String(props.accountId), 'expandLayout', { xCells: 0, yCells: 1 })
+    feedback('已扩容 1 格', 'ok')
+    emit('reload')
+  }
+  catch (e: any) {
+    feedback(String(e?.message || '扩容失败'), 'error')
+  }
+  finally {
+    savingEdit.value = false
+  }
+}
 
 const layout = computed(() => props.data?.layout || null)
 const furnitures = computed(() => layout.value?.furnitures || [])
@@ -129,11 +216,91 @@ function scorePct() {
       </div>
 
       <!-- 2.5D 布局图 -->
-      <RestaurantDecorMap v-if="map" :data="data" :map="map" :zones="zones" />
+      <RestaurantDecorMap v-if="map" :data="data" :map="map" :zones="zones" :selected-id="selectedId" @pick="selectFurniture" />
+
+      <!-- P0-4/P0-5 编辑：选中家具后修改坐标/朝向并保存；可升级、可扩容 -->
+      <section class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-sm text-gray-800 font-medium dark:text-gray-200">编辑家具</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              class="rounded-md border border-gray-300 px-2.5 py-1 text-xs disabled:opacity-50 dark:border-gray-600"
+              :disabled="savingEdit || !props.accountId"
+              @click="doExpand"
+            >
+              扩容 +1 格（垂直）
+            </button>
+          </div>
+        </div>
+        <p v-if="!selected" class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+          在布局图或下方列表点选一件家具，即可修改坐标/朝向（保存前会先让服务端算一次装修度变化，降分会被拦下）。
+          <template v-if="indoorBounds">室内范围：x {{ indoorBounds.x }}..{{ indoorBounds.x + indoorBounds.cols }}，y {{ indoorBounds.y }}..{{ indoorBounds.y + indoorBounds.rows }}。</template>
+        </p>
+        <div v-else class="mt-3 space-y-2">
+          <div class="flex flex-wrap items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+            <span class="font-medium">{{ selected.name || selected.itemId }}</span>
+            <span v-if="selected.furnitureType">· {{ selected.furnitureType }}</span>
+            <span>· Lv.{{ selected.level }}</span>
+            <span v-if="selected.gridWidth || selected.gridHeight">· {{ selected.gridWidth || 1 }}×{{ selected.gridHeight || 1 }}</span>
+            <span v-if="selected.directionMask !== undefined">· 可用朝向 {{ selected.directionMask }}</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="text-xs text-gray-500 dark:text-gray-400">X
+              <input v-model.number="editX" type="number" class="ml-1 w-16 rounded-md border border-gray-200 px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-900">
+            </label>
+            <label class="text-xs text-gray-500 dark:text-gray-400">Y
+              <input v-model.number="editY" type="number" class="ml-1 w-16 rounded-md border border-gray-200 px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-900">
+            </label>
+            <label class="text-xs text-gray-500 dark:text-gray-400">区域
+              <input v-model.number="editZone" type="number" class="ml-1 w-16 rounded-md border border-gray-200 px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-900">
+            </label>
+            <label class="text-xs text-gray-500 dark:text-gray-400">朝向
+              <select v-model.number="editDir" class="ml-1 rounded-md border border-gray-200 px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-900">
+                <option :value="0">0</option>
+                <option :value="1">1</option>
+                <option :value="2">2</option>
+                <option :value="3">3</option>
+                <option :value="4">4</option>
+                <option :value="8">8</option>
+              </select>
+            </label>
+            <button
+              class="rounded-md bg-orange-500 px-3 py-1.5 text-xs text-white font-medium disabled:opacity-50"
+              :disabled="savingEdit || !props.accountId"
+              @click="saveMove"
+            >
+              保存移动
+            </button>
+            <button
+              class="rounded-md border border-gray-300 px-2.5 py-1 text-xs disabled:opacity-50 dark:border-gray-600"
+              :disabled="savingEdit || !props.accountId"
+              @click="doUpgrade"
+            >
+              升级 Lv.{{ (selected.level || 1) + 1 }}
+            </button>
+            <button class="text-xs text-gray-400 underline" @click="selectedId = null">取消选择</button>
+          </div>
+          <div
+            v-if="editFeedback"
+            class="rounded-md px-2 py-1 text-xs"
+            :class="editTone === 'ok' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:text-amber-300'"
+          >
+            {{ editFeedback }}
+          </div>
+        </div>
+      </section>
 
       <!-- 家具列表 -->
       <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <div v-for="f in furnitures" :key="f.instanceId" class="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm dark:border-gray-700 dark:bg-gray-800">
+        <div
+          v-for="f in furnitures"
+          :key="f.instanceId"
+          class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm shadow-sm"
+          :class="f.instanceId === selectedId
+            ? 'border-orange-400 bg-orange-50 dark:border-orange-600 dark:bg-orange-900/20'
+            : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800'"
+          @click="selectFurniture(f)"
+        >
           <img v-if="f.skin?.image || f.image" :src="f.skin?.image || f.image" class="h-9 w-9 shrink-0 rounded-md object-cover" :alt="f.name || '家具'" loading="lazy">
           <div class="min-w-0">
             <div class="truncate text-gray-900 font-medium dark:text-gray-100">{{ f.name || f.itemId }}</div>

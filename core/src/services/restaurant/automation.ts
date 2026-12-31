@@ -34,13 +34,14 @@ function getConfig(automation: any) {
         intervalMs: (Number.isFinite(minutes) && minutes >= 5 ? minutes : 10) * 60_000,
         autoRestock: isRestaurantActionActive(automation, 'restock'),
         autoCheckout: isRestaurantActionActive(automation, 'checkout'),
+        autoLayout: isRestaurantActionActive(automation, 'layout'),
     };
 }
 
 /** 是否还有需要跑的自动动作（未开任何开关时调度器不必唤醒）。 */
 function isEnabled(automation: any = getAutomation()): boolean {
     const cfg = getConfig(automation);
-    return cfg.autoRestock || cfg.autoCheckout;
+    return cfg.autoRestock || cfg.autoCheckout || cfg.autoLayout;
 }
 
 function getRoutineState() {
@@ -94,6 +95,9 @@ async function run(options: { canContinue?: () => boolean } = {}): Promise<void>
             const c = await actions.checkout({}, true);
             results.push(c);
         }
+        if (cfg.autoLayout) {
+            try { results.push(await autoLayout()); } catch (e: any) { results.push({ placed: 0, skipped: [e?.message || String(e)] }); }
+        }
 
         const restocked = results[0]?.restocked || 0;
         const accepted = results[1]?.accepted?.length || 0;
@@ -113,7 +117,73 @@ async function run(options: { canContinue?: () => boolean } = {}): Promise<void>
     }
 }
 
+/**
+ * P0-6 自动布置（保守）：把「已拥有但未摆放」且装修度 score > 0 的家具，按 Greedy 放到室内空位。
+ * 只做 added（新摆放），不改已有布局；每轮最多放 3 件，失败不重试（下一轮由服务端状态再说）。
+ * 开关：restaurant_auto_layout（默认关）。
+ */
+async function autoLayout(): Promise<{ placed: number; skipped: string[] }> {
+    const actions = require('./actions');
+    const rc = require('../../config/restaurant-config');
+    const layoutReply = await transport.rpc('layout', {});
+    const model = require('./model');
+    const layout = model.layoutDto(layoutReply?.layout);
+    const inventory = await transport.rpc('buildInventory');
+    const furnitures = (inventory?.furnitures || []).map((f: any) => model.furnitureDto(f));
+    const unplaced = furnitures.filter((f: any) => !f.placement && (rc.getFurnitureGrid(f.itemId)?.score || 0) > 0);
+    if (!unplaced.length) return { placed: 0, skipped: ['没有已拥有未摆放且带分的家具'] };
+    // 室内占用：已摆放家具的矩形集合 + 区域边界
+    const indoor = actions.indoorBoundsFromMap ? actions.indoorBoundsFromMap() : null;
+    if (!indoor) return { placed: 0, skipped: ['缺少室内边界'] };
+    const occupied = new Set<string>();
+    for (const f of layout.furnitures || []) {
+        if (!f.placement) continue;
+        const g = rc.getFurnitureGrid(f.itemId);
+        const w = g?.width || 1; const h = g?.height || 1;
+        for (let dx = 0; dx < w; dx++) for (let dy = 0; dy < h; dy++) occupied.add(`${f.placement.positionX + dx},${f.placement.positionY + dy}`);
+    }
+    let placed = 0; const skipped: string[] = [];
+    for (const f of unplaced.slice(0, 3)) {
+        const g = rc.getFurnitureGrid(f.itemId);
+        const w = g?.width || 1; const h = g?.height || 1;
+        let spot: any = null;
+        for (let y = indoor.y; y + h <= indoor.y + indoor.rows && !spot; y++) {
+            for (let x = indoor.x; x + w <= indoor.x + indoor.cols && !spot; x++) {
+                let free = true;
+                for (let dx = 0; dx < w && free; dx++) for (let dy = 0; dy < h && free; dy++) {
+                    if (occupied.has(`${x + dx},${y + dy}`)) free = false;
+                }
+                if (free) spot = { x, y };
+            }
+        }
+        if (!spot) { skipped.push(`没有足够空位放 ${f.name || f.itemId}`); continue; }
+        try {
+            // 通过统一入口走同一套校验（SaveLayout 是服务端最终校验）
+            await moveFurnitureByOp(f, spot, indoor, layout.layoutId);
+            for (let dx = 0; dx < w; dx++) for (let dy = 0; dy < h; dy++) occupied.add(`${spot.x + dx},${spot.y + dy}`);
+            placed++;
+        } catch (e: any) { skipped.push(`${f.name || f.itemId} 放置失败: ${e?.message || e}`); }
+    }
+    return { placed, skipped };
+}
+
+async function moveFurnitureByOp(furniture: any, spot: any, indoor: any, layoutId: number) {
+    // 自动布置只走 added（新摆放）的 LayoutChange；直接复用 transport，
+    // 与服务端 SaveLayout 同一入口；不调用 moveFurniture（那个是 updated 已有实例）。
+    const placed = {
+        instance_id: String(furniture.instanceId), item_id: String(furniture.itemId),
+        placement: { zone_id: '0', position_x: String(spot.x), position_y: String(spot.y), direction: 0 },
+        skin: furniture.skin ? { skin_id: String(furniture.skin.skinId) } : null,
+    };
+    const preview = await transport.rpc('previewSaveLayout', { layout_id: String(layoutId), change: { added: [placed] } });
+    const sp = preview?.score_preview || preview?.scorePreview || {};
+    const before = Number(sp.before_total ?? 0); const after = Number(sp.after_total ?? 0);
+    if (before && after && after < before) throw new Error('摆放会降分，已取消');
+    await transport.rpc('saveLayout', { layout_id: String(layoutId), change: { added: [placed] }, name: '' }, true);
+}
+
 module.exports = {
+    autoLayout,
     run,
     getRoutineState,
     isEnabled,
