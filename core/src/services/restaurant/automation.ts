@@ -167,12 +167,26 @@ async function autoLayout(): Promise<{ placed: number; skipped: string[] }> {
     return { placed, skipped };
 }
 
+/** 求某格所属的室内区域（按 map.zones 段：zoneId:layer:x:y:cols:rows）。取第一个覆盖该格且 indoor 的段。 */
+function zoneIdAt(x: number, y: number): number {
+    const map = require('../../config/restaurant-config').getMapConfig();
+    const indoor = new Set([101, 102, 103, 105, 106, 107]);
+    const segs = String(map?.zones || '').split(';').filter(Boolean).map((s: string) => s.split(':').map(Number));
+    // 先找覆盖该格且 indoo 的段；否则退回 floor 层段（墙/学艺区）
+    for (const s of segs) {
+        if (!indoor.has(s[0])) continue;
+        if (x >= s[2] && x < s[2] + s[4] && y >= s[3] && y < s[3] + s[5]) return s[0];
+    }
+    return 0;
+}
+
 async function moveFurnitureByOp(furniture: any, spot: any, indoor: any, layoutId: number) {
     // 自动布置只走 added（新摆放）的 LayoutChange；直接复用 transport，
     // 与服务端 SaveLayout 同一入口；不调用 moveFurniture（那个是 updated 已有实例）。
+    const zoneId = zoneIdAt(spot.x, spot.y);
     const placed = {
         instance_id: String(furniture.instanceId), item_id: String(furniture.itemId),
-        placement: { zone_id: '0', position_x: String(spot.x), position_y: String(spot.y), direction: 0 },
+        placement: { zone_id: String(zoneId), position_x: String(spot.x), position_y: String(spot.y), direction: 0 },
         skin: furniture.skin ? { skin_id: String(furniture.skin.skinId) } : null,
     };
     const preview = await transport.rpc('previewSaveLayout', { layout_id: String(layoutId), change: { added: [placed] } });
