@@ -53,7 +53,8 @@ test('worker 调度接入餐厅例程，且配置变化与登录成功时会重�
     assert.match(worker, /require\('\.\.\/services\/restaurant\/automation'\)/);
     assert.match(worker, /function runRestaurantRoutine/);
     assert.match(worker, /restaurantAutomation\.nextRunAt\(\)/);
-    assert.match(worker, /void runRestaurantRoutine\(true\)/);
+    // 新调度：餐厅例程在场景互斥锁里串行执行（farm/friend/ranch/restaurant 不能同时轮询）
+    assert.match(worker, /runInSceneSession\('restaurant', \(\) => runRestaurantRoutine\(false\)\)/);
     assert.match(worker, /restaurantNextRunAt\(\),/);
     assert.match(worker, /key\.startsWith\('restaurant_'\)/);
     assert.match(worker, /if \(restaurantChanged\) restaurantAutomation\.resetSchedule\(\);/);

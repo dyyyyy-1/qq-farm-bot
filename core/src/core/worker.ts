@@ -147,6 +147,8 @@ let initialFriendCheckDone = false;
 let ranchDeferredUntil = 0;
 let restaurantRoutineQueued = false;
 let restaurantDeferredUntil = 0;
+// 场景独占轮询锁：农场/好友/牧场/餐厅同一时刻只允许一个场景的轮询在跑，避免同一条 WS 上场景互相打断（风控）。
+const { runInSceneSession } = require('../services/scene-section');
 
 function ranchNextRunAt(): number {
     // 首轮农场和好友巡查先完成；长好友轮次的访问间隔也不插入场景切换。
@@ -481,13 +483,38 @@ async function runUnifiedTick(): Promise<void> {
     const dueFriend = now >= nextFriendRunAt;
     if (!dueFarm && !dueFriend && now < ranchNextRunAt() && now < restaurantNextRunAt()) return;
 
+    // 风控边界：农场/好友/牧场/餐厅轮询不能同时（同一条 WS，牧场 inScene 还会切全局场景）。
+    // 统一调度的同一时刻只允许一个场景会话在跑：别的场景正在跑就排队等待（跨 tick 也不并发），
+    // 超时（2 分钟）本轮跳过，下轮再来——不并发、不积压。
     const auto = getAutomation();
-    // 好友按单次访问持锁，等待间隔不阻塞后续农场巡查。
-    if (dueFarm) await runExclusiveAutomationTask('farm_tick', () => runFarmTick(auto));
+    if (dueFarm) {
+        const r = await runInSceneSession('farm', () => runExclusiveAutomationTask('farm_tick', () => runFarmTick(auto)));
+        if (!unifiedSchedulerRunning || !session.loginReady || generation !== session.runtimeGeneration) return;
+        if ((r as any)?.skipped) return;
+    }
     if (!unifiedSchedulerRunning || !session.loginReady || generation !== session.runtimeGeneration) return;
-    if (dueFriend && !friendTaskRunning) void runFriendTick(auto);
-    void runRanchRoutine(true).catch((error: any) => logWarn('牧场', `牧场例程失败：${error.message}`));
-    void runRestaurantRoutine(true).catch((error: any) => logWarn('餐厅', `餐厅例程失败：${error.message}`));
+    if (dueFriend && !friendTaskRunning) {
+        const r = await runInSceneSession('friend', () => runFriendTick(auto)).catch(() => null);
+        if ((r as any)?.skipped) return;
+    }
+    if (!unifiedSchedulerRunning || !session.loginReady || generation !== session.runtimeGeneration) return;
+    if (now >= ranchNextRunAt()) {
+        const r = await runInSceneSession('ranch', () => runRanchRoutine(false)).catch((error: any) => {
+            if (error?.code === 'SCENE_BUSY') return { skipped: true };
+            logWarn('牧场', `牧场例程失败：${error.message}`);
+            return { skipped: true };
+        });
+        if ((r as any)?.skipped) return;
+    }
+    if (!unifiedSchedulerRunning || !session.loginReady || generation !== session.runtimeGeneration) return;
+    if (now >= restaurantNextRunAt()) {
+        const r = await runInSceneSession('restaurant', () => runRestaurantRoutine(false)).catch((error: any) => {
+            if (error?.code === 'SCENE_BUSY') return { skipped: true };
+            logWarn('餐厅', `餐厅例程失败：${error.message}`);
+            return { skipped: true };
+        });
+        if ((r as any)?.skipped) return;
+    }
 }
 
 function scheduleUnifiedNextTick(): void {
