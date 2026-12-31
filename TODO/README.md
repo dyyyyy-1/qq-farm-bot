@@ -1,7 +1,7 @@
 # QQ 餐厅工程 TODO
 
 > 版本：v1（2026-12-31）
-> 基线提交：`221fb12`（餐厅名/图 + 写操作已合入 `origin/main`）
+> 基线提交：`9e8125b5`（已合并上游 muyuewang/qq-farm-bot-404 @3697b9ac；餐厅整体采用上游实现，本地自研餐厅已删除）
 > 配套文档：[HANDOFF.md](<./HANDOFF.md>)、[RESEARCH-NOTES.md](<./RESEARCH-NOTES.md>)
 >
 > 说明：本文档是**餐厅功能的唯一优先级清单**。已完成能力列在“现状”，未完成项按 P0→P3 排。
@@ -266,3 +266,4 @@
 | 2026-12-31 | P0-1/P0-2/P0-3 完成（离线验证）：地图/区域配置提取、家具网格归一化、装修度计算引擎（口径经抓包验证）、2.5D 布局图与装修度面板；测试 `restaurant-decor.test.js`（9 用例） |
 | 2026-12-31 | 用户反馈：① 服务/账号进程开不起来（旧 Code 400 一次性；非代码问题）② 农场/牧场/餐厅轮询不得并发，否则可能风控 → 场景独占轮询锁已实现 |
 | 2026-12-31 | P0-4/P0-5/P0-6 完成（离线验证）：moveFurniture/expandLayout/upgradeFurniture/switchLayout/renameLayout、编辑面板、扩容/升级按钮、restaurant_auto_layout 自动布置；测试 `restaurant-decor.test.js`（12 用例） |
+| 2026-12-31 | **仓库整体合并上游**（muyuewang/qq-farm-bot-404 @3697b9ac，提交 9e8125b5）：餐厅整体采用上游实现，本地自研餐厅（后端 services/restaurant/*、restaurant-routes、提取脚本、配置、6 个面板、4 个测试）已删除；上游含 11 个页签、等距装修编辑器、任务面板、全套自动化；保留本地 admin-token、scene-section 场景独占锁、微信定时换码 |
