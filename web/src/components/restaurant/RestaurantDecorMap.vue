@@ -20,7 +20,7 @@ const props = defineProps<{
 const TILE_W = computed(() => Number(props.map?.grid?.tile_width) || 218)
 const TILE_H = computed(() => Number(props.map?.grid?.tile_height) || 108)
 const ANCHOR = computed(() => props.map?.anchor_cell || { x: 15, y: 15 })
-const GRID = computed(() => props.map?.grid || { cols: 40, rows: 58 })
+// 室内裁剪：GRID 大图不直接画，仅保留作兜底（bounds 从 indoorBounds/indoor 区域段计算）。
 
 const furnitures = computed(() => props.data?.layout?.furnitures || [])
 
@@ -81,18 +81,43 @@ const placed = computed<Placed[]>(() => {
 
 const unplaced = computed(() => furnitures.value.filter((f: any) => !f.placement))
 
+// 只显示餐厅室内（厨房/大厅/出餐区/墙/学艺区）；街区（zones 中 outdoor）不画、也不计入裁剪框。
+const indoorZones = computed(() => props.zones.filter((z: any) => z.indoor !== false))
+// 只统计“室内”的家具用于地面坐标判定；街区（indoor=false）的家具不画。
+const outdoorFurniture = computed(() => placed.value.filter((f: any) => props.zones.length
+  && props.zones.some((z: any) => z.id === f.zoneId && z.indoor === false)))
+const indoorPlaced = computed(() => placed.value.filter((f: any) => !outdoorFurniture.value.includes(f)))
+
 const bounds = computed(() => {
-  const g = GRID.value
-  const cols = Number(g.cols) || 40
-  const rows = Number(g.rows) || 58
-  const minX = Number(props.map?.min_cell?.x ?? 0)
-  const minY = Number(props.map?.min_cell?.y ?? 0)
+  // 室内裁剪框：后端 layout 响应里的 indoorBounds（所有 indoor 区域段的并集）；缺省回退到室内区域段。
+  const indoor = (props.data as any)?.indoorBounds
+  let minX = Number(indoor?.x ?? NaN)
+  let minY = Number(indoor?.y ?? NaN)
+  let cols = Number(indoor?.cols ?? NaN)
+  let rows = Number(indoor?.rows ?? NaN)
+  if (!Number.isFinite(minX) || !Number.isFinite(cols)) {
+    minX = Number.POSITIVE_INFINITY
+    minY = Number.POSITIVE_INFINITY
+    let maxX = Number.NEGATIVE_INFINITY
+    let maxY = Number.NEGATIVE_INFINITY
+    for (const z of indoorZones.value) {
+      for (const s of z.segments || []) {
+        minX = Math.min(minX, Number(s.x))
+        minY = Math.min(minY, Number(s.y))
+        maxX = Math.max(maxX, Number(s.x) + Number(s.cols || 1))
+        maxY = Math.max(maxY, Number(s.y) + Number(s.rows || 1))
+      }
+    }
+    if (!Number.isFinite(minX)) { minX = 0; minY = 0; cols = 12; rows = 12 }
+    else { cols = maxX - minX; rows = maxY - minY }
+  }
   const corners = [
     iso(minX, minY), iso(minX + cols, minY), iso(minX, minY + rows), iso(minX + cols, minY + rows),
   ]
   const xs = corners.map(c => c.sx)
   const ys = corners.map(c => c.sy)
   return {
+    x: minX, y: minY,
     minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys),
     cols, rows,
   }
@@ -107,8 +132,8 @@ const viewBox = computed(() => {
 // 地面网格线（每格一条，用路径拼起来，避免上千个 DOM 节点）
 const gridPaths = computed(() => {
   const b = bounds.value
-  const minX = Number(props.map?.min_cell?.x ?? 0)
-  const minY = Number(props.map?.min_cell?.y ?? 0)
+  const minX = b.x
+  const minY = b.y
   const lines: string[] = []
   for (let x = minX; x <= minX + b.cols; x++) {
     const a = iso(x, minY)
@@ -152,24 +177,25 @@ function zoneLabel(zone: any) {
 <template>
   <div class="min-w-0 space-y-2">
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
-      <span>等距投影（tile {{ TILE_W }}×{{ TILE_H }}，{{ GRID.cols }}×{{ GRID.rows }} 格）</span>
+      <span>室内等距视图（{{ bounds.cols }}×{{ bounds.rows }} 格）· 仅显示厨房/大厅/出餐区/墙/学艺区</span>
       <span>{{ placed.length }} 件已摆放</span>
       <span v-if="unplaced.length">· {{ unplaced.length }} 件未摆放</span>
+      <span v-if="outdoorFurniture.length" class="text-gray-400">街区家具 {{ outdoorFurniture.length }} 件不显示</span>
       <span class="text-amber-600 dark:text-amber-400">投影偏移为按配置推算、未与官方渲染逐像素核对</span>
     </div>
 
     <div class="overflow-x-auto rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-900/40">
       <div class="relative" style="min-width: 900px; height: 460px;">
         <svg :viewBox="viewBox" class="h-full w-full" preserveAspectRatio="xMidYMid meet">
-          <!-- 地面 -->
+          <!-- 地面（仅室内：厨房/大厅/出餐区/墙/学艺区） -->
           <polygon
-            :points="zonePolygon({ segments: [{ x: map?.min_cell?.x ?? 0, y: map?.min_cell?.y ?? 0, cols: GRID.cols, rows: GRID.rows }] })"
+            :points="zonePolygon({ segments: [{ x: bounds.x, y: bounds.y, cols: bounds.cols, rows: bounds.rows }] })"
             fill="#e5e7eb"
             class="dark:opacity-80"
           />
           <path :d="gridPaths" stroke="#cbd5e1" stroke-width="1" fill="none" opacity="0.6" />
           <!-- 区域 -->
-          <template v-for="(z, i) in zones" :key="z.id">
+          <template v-for="(z, i) in indoorZones" :key="z.id">
             <polygon
               v-if="zonePolygon(z)"
               :points="zonePolygon(z)"
@@ -192,7 +218,7 @@ function zoneLabel(zone: any) {
             </text>
           </template>
           <!-- 家具（按等距深度从后到前） -->
-          <g v-for="f in placed" :key="f.key" :transform="`translate(${f.sx}, ${f.sy})`">
+          <g v-for="f in indoorPlaced" :key="f.key" :transform="`translate(${f.sx}, ${f.sy})`">
             <ellipse cx="0" cy="0" :rx="Math.max(18, f.w * 22)" :ry="Math.max(8, f.h * 10)" fill="#000" opacity="0.12" />
             <image
               v-if="f.image"

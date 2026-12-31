@@ -188,3 +188,31 @@ test('P0-1/P0-2 接线契约：路由、worker、data-provider 与前端面板�
     assert.ok(fs.existsSync(path.join(root, 'TODO/README.md')));
     assert.match(read('TODO/README.md'), /P0-2/);
 });
+
+test('P0-3 室内裁剪：只显示店内区域，街区(104)不画；indoorBounds 覆盖厨房/大厅/出餐区/墙/学艺区', () => {
+    const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, '../src/gameConfig/restaurant/RestaurantConfig.json'), 'utf8'));
+    const segs = String(cfg.map.zones).split(';').filter(Boolean).map(s => s.split(':').map(Number));
+    const indoorIds = [101, 102, 103, 105, 106, 107];
+    const outdoorIds = [104];
+    // 每个室内区域都有段；街区不再是室内
+    for (const id of indoorIds) assert.ok(segs.some(s => s[0] === id), `区域 ${id} 应有段`);
+    for (const id of outdoorIds) assert.ok(segs.some(s => s[0] === id), '街区 104 应有段');
+    // 与后端 INDOOR_ZONE_IDS 对齐
+    const src = fs.readFileSync(path.join(__dirname, '../src/services/restaurant/index.ts'), 'utf8');
+    assert.match(src, /INDOOR_ZONE_IDS = new Set\(\[101, 102, 103, 105, 106, 107\]\)/);
+    assert.match(src, /indoorBoundsOf/);
+    // 室内并集边界 = x 2..24, y 2..24（厨房 3,5 3x19；大厅 7,3 17x21；出餐区 6,3 1x21；墙 3,2 21x1 / 2,3 1x21；学艺区 3,3 3x2）
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const s of segs) if (indoorIds.includes(s[0])) {
+        minX = Math.min(minX, s[2]); minY = Math.min(minY, s[3]);
+        maxX = Math.max(maxX, s[2] + s[4]); maxY = Math.max(maxY, s[3] + s[5]);
+    }
+    assert.deepEqual([minX, minY, maxX - minX, maxY - minY], [2, 2, 22, 22]);
+    // 前端：只渲染 indoorZones、家具过滤 outdoor
+    const vue = fs.readFileSync(path.join(__dirname, '../../web/src/components/restaurant/RestaurantDecorMap.vue'), 'utf8');
+    assert.match(vue, /indoorZones/);
+    assert.match(vue, /outdoorFurniture/);
+    assert.match(vue, /v-for="f in indoorPlaced"/);
+    assert.match(vue, /v-for="\(z, i\) in indoorZones"/);
+    assert.doesNotMatch(vue, /v-for="\(z, i\) in zones"/);
+});

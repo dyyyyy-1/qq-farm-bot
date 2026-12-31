@@ -322,14 +322,32 @@ async function getLayoutDetail(layoutId?: string | number) {
     }
     return transport.inRestaurant(async () => {
         const reply = await transport.rpc('layout', input);
+        const zones = mapZones();
         return {
             serverTime: model.getServerTimeSec(),
             layout: model.layoutDto(reply?.layout),
             expansion: model.expansionDto(reply?.expansion),
             map: restaurantConfig.getMapConfig(),
-            zones: mapZones(),
+            zones,
+            // 室内裁剪框（网格坐标）：所有 indoor 区域段的并集；装修视图只画这一块。
+            indoorBounds: indoorBoundsOf(zones),
         };
     });
+}
+
+/** 室内裁剪框（网格坐标）：所有 indoor 区域段的 union，含端点（x..x+cols, y..y+rows）。 */
+function indoorBoundsOf(zones: any[]) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const z of zones || []) {
+        if (!z.indoor) continue;
+        for (const s of z.segments || []) {
+            minX = Math.min(minX, s.x);
+            minY = Math.min(minY, s.y);
+            maxX = Math.max(maxX, s.x + s.cols);
+            maxY = Math.max(maxY, s.y + s.rows);
+        }
+    }
+    return Number.isFinite(minX) ? { x: minX, y: minY, cols: maxX - minX, rows: maxY - minY } : null;
 }
 
 /** 区域列表（供布局图按 zone 渲染/校验）。 */
@@ -342,10 +360,18 @@ function mapZones() {
     const zones = restaurantConfig.getZones();
     return zones.map((z: any) => ({
         id: Number(z.id), name: z.name || '',
+        // 室内区域（厨房/大厅/出餐区/墙/学艺区）标 indoor=true；街区（104）是室外，装修视图不显示。
+        indoor: isIndoorZone(Number(z.id)),
         allowedFurnitureTypes: z.allowedFurnitureTypes || [],
         allowedDirection: z.allowedDirection ?? 15,
         segments: segments.filter((s: any) => s.zoneId === Number(z.id)),
     }));
+}
+
+/** 室内区域 id：101 厨房、102 大厅、103 出餐区、105 东北墙、106 西北墙、107 学艺区；104 街区为室外。 */
+const INDOOR_ZONE_IDS = new Set([101, 102, 103, 105, 106, 107]);
+function isIndoorZone(zoneId: number): boolean {
+    return INDOOR_ZONE_IDS.has(Number(zoneId));
 }
 
 module.exports = {
